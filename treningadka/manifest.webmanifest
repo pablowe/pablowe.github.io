@@ -1,0 +1,14 @@
+{
+  "name": "Treningadka – plan treningowy",
+  "short_name": "Treningadka",
+  "start_url": "/treningadka/",
+  "scope": "/treningadka/",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#1f6f5c",
+  "lang": "pl",
+  "icons": [
+    { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/android-chrome-256x256.png", "sizes": "256x256", "type": "image/png" }
+  ]
+}
