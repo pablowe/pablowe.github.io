@@ -1,8 +1,8 @@
 // Offline cache for /treningadka/. Bump VERSION when any precached file changes.
-const VERSION = 'treningadka-v1';
+const VERSION = 'treningadka-v2';
 const PRECACHE = [
   '/treningadka/',
-  '/treningadka/index.html',
+  '/treningadka/exercises.js',
   '/treningadka/manifest.webmanifest',
   '/apple-touch-icon.png',
   '/android-chrome-192x192.png',
@@ -24,18 +24,36 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Stale-while-revalidate: answer from cache at once (works offline), refresh the cache in the background.
+function timeout(ms) {
+  return new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms));
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
 
-  const key = req.mode === 'navigate' ? '/treningadka/' : req;
+  // Page: network first (fresh when online), cache when offline or the network is slow.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      caches.open(VERSION).then((cache) =>
+        Promise.race([fetch(req), timeout(4000)])
+          .then((res) => {
+            if (res && res.ok) cache.put('/treningadka/', res.clone());
+            return res;
+          })
+          .catch(() => cache.match('/treningadka/'))
+      )
+    );
+    return;
+  }
+
+  // Other files: cache first, refresh in the background.
   event.respondWith(
     caches.open(VERSION).then(async (cache) => {
-      const cached = await cache.match(key, { ignoreSearch: true });
+      const cached = await cache.match(req, { ignoreSearch: true });
       const network = fetch(req)
         .then((res) => {
-          if (res && res.ok) cache.put(key, res.clone());
+          if (res && res.ok) cache.put(req, res.clone());
           return res;
         })
         .catch(() => cached);

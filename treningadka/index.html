@@ -114,6 +114,41 @@ tr:last-child td { border-bottom: 0; }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 16px; }
 .btn { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; }
 .status { font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+.week-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+.week-pick select { font: inherit; font-size: 16px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.quick { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.quick input {
+  width: 110px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface-2); color: var(--text);
+  padding: 8px 10px; font: inherit; font-size: 16px; text-align: center;
+}
+.quick input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+.quick label { font-size: 14px; color: var(--muted); }
+.quick small { font-size: 13px; color: var(--muted); }
+details.how { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+details.how summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 15px; list-style: none; padding: 4px 0; }
+details.how summary::-webkit-details-marker { display: none; }
+details.how summary::after { content: " ▾"; }
+details.how[open] summary::after { content: " ▴"; }
+details.how h4 { font-size: 14px; margin: 12px 0 4px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+details.how ol, details.how ul { font-size: 15px; }
+.figs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 4px; }
+.figs figure { margin: 0; background: var(--surface-2); border-radius: 10px; padding: 6px 4px 4px; }
+.figs svg { display: block; width: 100%; height: auto; }
+.figs figcaption { text-align: center; font-size: 12px; color: var(--muted); padding: 2px 0 2px; }
+.figs .floor { stroke: var(--line); stroke-width: 2; }
+.figs .limb { stroke: var(--text); stroke-width: 6; stroke-linecap: round; }
+.figs .limb.far { opacity: .35; }
+.figs .torso { stroke-width: 9; }
+.figs .head { fill: var(--text); }
+.figs .eq { fill: var(--line); }
+.figs .eq-bar { stroke: var(--line); stroke-width: 6; stroke-linecap: round; }
+.figs .cable { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.figs .db line { stroke: var(--accent); stroke-width: 3; }
+.figs .db rect { fill: var(--accent); }
+.figs .plate { fill: none; stroke: var(--accent); stroke-width: 4; }
+.figs .hub, .figs .pad { fill: var(--accent); }
+.mistakes li::marker { color: #c0563b; }
 </style>
 </head>
 <body>
@@ -214,6 +249,7 @@ tr:last-child td { border-bottom: 0; }
 <section id="c" role="tabpanel" hidden></section>
 </main>
 
+<script src="/treningadka/exercises.js"></script>
 <script>
 (function () {
   'use strict';
@@ -283,6 +319,23 @@ tr:last-child td { border-bottom: 0; }
     }
   };
   const LIGHT_WEEKS = [5, 10];
+  const KEYS = {
+    a: ['goblet', 'rdl', 'bench', 'cablerow', 'lunge', 'abduction', 'plank'],
+    b: ['hipthrust', 'pulldown', 'bulgarian', 'ohp', 'legcurl', 'facepull', 'pallof'],
+    c: ['rdlbar', 'legpress', 'incline', 'dbrow', 'stepup', 'lateral', 'deadbug']
+  };
+  // Week 1 starts Monday 23 Nov 2026; clamp to 1–14.
+  function currentWeek() {
+    const start = new Date(2026, 10, 23);
+    const wk = Math.floor((Date.now() - start.getTime()) / (7 * 864e5)) + 1;
+    return Math.min(14, Math.max(1, wk));
+  }
+  const selWeek = { a: currentWeek(), b: currentWeek(), c: currentWeek() };
+  const getVal = (w, wk, e) => (log[w] && log[w]['w' + wk] && log[w]['w' + wk]['e' + e]) || '';
+  function prevHint(w, wk, e) {
+    for (let k = wk - 1; k >= 1; k--) { const v = getVal(w, k, e); if (v) return 'poprzednio: ' + v + ' (tydz. ' + k + ')'; }
+    return '';
+  }
 
   const log = load(LOG_KEY, {});
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -290,10 +343,24 @@ tr:last-child td { border-bottom: 0; }
   function renderWorkout(id) {
     const w = WORKOUTS[id];
     const el = document.getElementById(id);
-    const exHtml = w.ex.map((e) =>
-      '<div class="card ex"><div class="ex-top"><span class="ex-name">' + esc(e[1]) + '</span><span class="ex-sets">' + esc(e[2]) + '</span></div>' +
-      '<span class="ex-meta">Przerwa ' + esc(e[3]) + ' · ' + esc(e[4]) + '</span></div>'
-    ).join('');
+    const wkSel = selWeek[id];
+    const G = window.TRENINGADKA;
+    const exHtml = w.ex.map((e, j) => {
+      const key = KEYS[id][j];
+      const g = G && G.guide(key);
+      const list = (arr, cls) => '<' + (cls === 'ol' ? 'ol' : 'ul') + (cls === 'mistakes' ? ' class="mistakes"' : '') + '>' + arr.map((x) => '<li>' + esc(x) + '</li>').join('') + '</' + (cls === 'ol' ? 'ol' : 'ul') + '>';
+      const how = g ? '<details class="how"><summary>Jak wykonać</summary>' + G.figures(key) +
+        '<h4>Krok po kroku</h4>' + list(g.steps, 'ol') +
+        '<h4>Zwróć uwagę</h4>' + list(g.focus, 'ul') +
+        '<h4>Częste błędy</h4>' + list(g.mistakes, 'mistakes') + '</details>' : '';
+      return '<div class="card ex"><div class="ex-top"><span class="ex-name">' + esc(e[1]) + '</span><span class="ex-sets">' + esc(e[2]) + '</span></div>' +
+        '<span class="ex-meta">Przerwa ' + esc(e[3]) + ' · ' + esc(e[4]) + '</span>' +
+        '<div class="quick"><label for="q-' + id + j + '">Tydz. <span data-wklabel="' + id + '">' + wkSel + '</span>:</label>' +
+        '<input id="q-' + id + j + '" class="qin" type="text" autocomplete="off" placeholder="kg × powt." data-w="' + id + '" data-wk="' + wkSel + '" data-e="' + j + '" value="' + esc(getVal(id, wkSel, j)) + '">' +
+        '<small data-prev="' + id + j + '">' + esc(prevHint(id, wkSel, j)) + '</small></div>' +
+        how + '</div>';
+    }).join('');
+    const weekOpts = w.dates.map((d, i) => '<option value="' + (i + 1) + '"' + (i + 1 === wkSel ? ' selected' : '') + '>Tydzień ' + (i + 1) + ' · ' + d + (LIGHT_WEEKS.indexOf(i + 1) !== -1 ? ' (lżejszy)' : '') + '</option>').join('');
 
     const head = '<tr><th>Tydz.</th>' + w.ex.map((e) => '<th>' + esc(e[0]) + '</th>').join('') + '</tr>';
     const rows = w.dates.map((d, i) => {
@@ -311,6 +378,7 @@ tr:last-child td { border-bottom: 0; }
       '<h2>' + esc(w.title) + '</h2>' +
       '<p class="lead">' + esc(w.day) + ' · 60–70 min · każda seria z 2–3 powtórzeniami w zapasie (RPE 7–8).</p>' +
       '<div class="note"><b>Rozgrzewka (8–10 min):</b> ' + esc(w.warmup) + '</div>' +
+      '<div class="week-pick"><label for="wk-' + id + '">Wpisujesz do:</label><select id="wk-' + id + '" data-weeksel="' + id + '">' + weekOpts + '</select></div>' +
       exHtml +
       '<p class="lead">Progresja: gdy we wszystkich seriach zrobisz górny zakres, następnym razem +2,5–5 kg (nogi) lub +1–2 kg (ręce). Po treningu 5 min rozciągania.</p>' +
       '<h3>Dziennik ciężarów</h3>' +
@@ -321,16 +389,35 @@ tr:last-child td { border-bottom: 0; }
   }
   Object.keys(WORKOUTS).forEach(renderWorkout);
 
+  // Card quick-inputs and the log table share data-w/data-wk/data-e, so one handler keeps both in sync.
   document.addEventListener('input', (ev) => {
     const t = ev.target;
-    if (!t.matches || !t.matches('.log input')) return;
-    const w = t.dataset.w, wk = 'w' + t.dataset.wk, e = 'e' + t.dataset.e;
+    if (!t.matches || !t.matches('.log input, .qin')) return;
+    const w = t.dataset.w, wkN = t.dataset.wk, eN = t.dataset.e, wk = 'w' + wkN, e = 'e' + eN;
     log[w] = log[w] || {};
     log[w][wk] = log[w][wk] || {};
     if (t.value.trim()) log[w][wk][e] = t.value.trim(); else delete log[w][wk][e];
     const ok = save(LOG_KEY, log);
+    document.querySelectorAll('input[data-w="' + w + '"][data-wk="' + wkN + '"][data-e="' + eN + '"]').forEach((i) => { if (i !== t) i.value = t.value; });
+    // A change in an earlier week can change the "previously" hint of the selected week.
+    w && KEYS[w].forEach((_, j) => { const p = document.querySelector('[data-prev="' + w + j + '"]'); if (p) p.textContent = prevHint(w, selWeek[w], j); });
     const st = document.querySelector('[data-status="' + w + '"]');
     if (st) st.textContent = ok ? 'Zapisano' : 'Nie udało się zapisać (tryb prywatny?) — zrób kopię do pliku.';
+  });
+
+  document.addEventListener('change', (ev) => {
+    const s = ev.target;
+    if (!s.matches || !s.matches('[data-weeksel]')) return;
+    const w = s.dataset.weeksel, wk = Number(s.value);
+    selWeek[w] = wk;
+    document.querySelectorAll('[data-wklabel="' + w + '"]').forEach((l) => { l.textContent = wk; });
+    document.querySelectorAll('.qin[data-w="' + w + '"]').forEach((i) => {
+      const j = Number(i.dataset.e);
+      i.dataset.wk = wk;
+      i.value = getVal(w, wk, j);
+      const p = document.querySelector('[data-prev="' + w + j + '"]');
+      if (p) p.textContent = prevHint(w, wk, j);
+    });
   });
 
   // ---------- backup ----------
