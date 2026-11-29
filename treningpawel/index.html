@@ -155,7 +155,6 @@ details.how ol, details.how ul { font-size: 15px; }
 <header>
   <h1>Trening Pawła</h1>
   <nav role="tablist" aria-label="Sekcje">
-    <button role="tab" data-tab="plan">Plan</button>
     <button role="tab" data-tab="tydzien">Tydzień</button>
     <button role="tab" data-tab="a">Trening A</button>
     <button role="tab" data-tab="b">Trening B</button>
@@ -164,60 +163,8 @@ details.how ol, details.how ul { font-size: 15px; }
 </header>
 
 <main>
-<!-- PLAN -->
-<section id="plan" role="tabpanel">
-  <h2>Plan treningowy: zima 2026/27</h2>
-  <p class="lead">Od 22 listopada. Cel: więcej siły w nogach i lepsza sylwetka, a od marca bieganie na pierwszym miejscu (cel: półmaraton poniżej 2:00).</p>
-
-  <h3>Etapy</h3>
-  <div class="card"><b>Tyg. 1–2 · 23 lis – 6 gru · wdrożenie</b><br>Siłownia 3× FBW, o jedną serię mniej w każdym ćwiczeniu. Bieg 1–2× spokojnie. Cel: wejść w rytm bez dużych zakwasów.</div>
-  <div class="card"><b>Grudzień – połowa lutego · budowa</b><br>Siłownia 3× FBW (A/B/C). Bieg 1–2× spokojnie lub rower. Cel: budowa mięśni i siły.</div>
-  <div class="card"><b>Druga połowa lutego · przejście</b><br>Siłownia 2–3×, bieganie 3×.</div>
-  <div class="card"><b>Od marca · bieganie</b><br>Siłownia 2× po 45 min, bieganie na pierwszym miejscu. Cel: utrzymać mięśnie i siłę.</div>
-  <div class="note">Lżejsze tygodnie (połowa serii, ten sam ciężar): święta (tydz. 5, 21–27 gru) i druga połowa stycznia (tydz. 9, 18–24 sty).</div>
-
-  <h3>Jak dokładać ciężaru</h3>
-  <ul>
-    <li>Kończ serię, gdy zostają ci 1–3 powtórzenia w zapasie.</li>
-    <li>Gdy zrobisz górę zakresu we wszystkich seriach, dodaj ciężar (sztanga +2,5 kg, hantle +1–2 kg).</li>
-    <li>Co 5–6 tygodni lżejszy tydzień: połowa serii, ten sam ciężar.</li>
-    <li>Pierwsze 2 tygodnie: o jedną serię mniej w każdym ćwiczeniu.</li>
-    <li>Ćwiczenie możesz zamienić na podobne (np. przysiad na hack przysiad), ale schemat zostaje ten sam.</li>
-  </ul>
-
-  <h3>Codziennie w domu (5–10 min, na zmianę)</h3>
-  <ul>
-    <li><b>Dzień 1:</b> pompki 3× prawie do upadku, mostek biodrowy na jednej nodze 2×12, deska bokiem.</li>
-    <li><b>Dzień 2:</b> rozciąganie zginaczy bioder, pozycja 90/90, głęboki przysiad 1–2 min, łydki.</li>
-    <li><b>Dzień 3:</b> wspięcia na palce na jednej nodze 3×15, dead bug, bird dog.</li>
-  </ul>
-
-  <h3>Luty: przejście</h3>
-  <ul>
-    <li>Bieganie 3× w tygodniu: 2 spokojne + 1 z rytmami (6×20 s szybko) albo lekkim tempem.</li>
-    <li>Siłownia 2–3×. Nogi: 2–3 ciężkie serie (przysiad, martwy ciąg rumuński), bez wykroków do upadku.</li>
-    <li>Góra ciała bez zmian.</li>
-  </ul>
-
-  <h3>Od marca: bieganie na pierwszym miejscu</h3>
-  <ul>
-    <li>Siłownia 2× w tygodniu po około 45 min.</li>
-    <li>Nogi: 2–3 ciężkie serie po 3–5 powtórzeń + skoki (skoki na skrzynię, skipy).</li>
-    <li>Góra ciała: 2–3 serie na partię, wystarczy, żeby utrzymać mięśnie.</li>
-    <li>Siłownia w dzień mocnego biegu (po nim) albo daleko od niego, nigdy dzień przed długim wybieganiem.</li>
-  </ul>
-
-  <h3>Jedzenie i suplementy</h3>
-  <ul>
-    <li>Obecna dieta + shake (ok. 150 kcal) daje lekki plus kalorii, dobry do budowania mięśni.</li>
-    <li>Jeśli waga stoi przez 3 tygodnie, dodaj 150–200 kcal.</li>
-    <li>Białka masz wystarczająco; resztę kalorii lepiej dać w węglowodanach pod treningi.</li>
-    <li>Kreatyna: 3–5 g codziennie, o dowolnej porze. Na początku waga może wzrosnąć o 1–2 kg przez wodę.</li>
-  </ul>
-</section>
-
 <!-- TYDZIEŃ -->
-<section id="tydzien" role="tabpanel" hidden>
+<section id="tydzien" role="tabpanel">
   <h2>Plan tygodnia</h2>
   <p class="lead">Grudzień – połowa lutego. Dni możesz przesuwać, byle między siłowniami był dzień przerwy.</p>
   <div class="card day"><b>Poniedziałek</b><div>Siłownia A · <a href="#a">otwórz</a></div></div>
@@ -451,9 +398,9 @@ details.how ol, details.how ul { font-size: 15px; }
   });
 
   // ---------- tabs ----------
-  const TABS = ['plan', 'tydzien', 'a', 'b', 'c'];
+  const TABS = ['tydzien', 'a', 'b', 'c'];
   function show(id) {
-    if (TABS.indexOf(id) === -1) id = 'plan';
+    if (TABS.indexOf(id) === -1) id = 'tydzien';
     TABS.forEach((t) => { document.getElementById(t).hidden = t !== id; });
     document.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
     requestAnimationFrame(() => window.scrollTo(0, 0));
