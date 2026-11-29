@@ -1,5 +1,6 @@
-// Offline cache for /treningadka/. Bump VERSION when any precached file changes.
-const VERSION = 'treningadka-v2';
+// Offline cache for /treningadka/. Bump VERSION when any precached file changes,
+// and the ?v= tag on exercises.js in index.html when that file changes.
+const VERSION = 'treningadka-v3';
 const PRECACHE = [
   '/treningadka/',
   '/treningadka/exercises.js',
@@ -32,36 +33,17 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
 
-  // Page: network first (fresh when online), cache when offline or the network is slow.
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      caches.open(VERSION).then((cache) =>
-        Promise.race([fetch(req), timeout(4000)])
-          .then((res) => {
-            if (res && res.ok) cache.put('/treningadka/', res.clone());
-            return res;
-          })
-          .catch(() => cache.match('/treningadka/'))
-      )
-    );
-    return;
-  }
-
-  // Other files: cache first, refresh in the background.
+  // Everything network first (page and its script stay in step when online),
+  // cache when offline or the network is slow.
+  const key = req.mode === 'navigate' ? '/treningadka/' : req;
   event.respondWith(
-    caches.open(VERSION).then(async (cache) => {
-      const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req)
+    caches.open(VERSION).then((cache) =>
+      Promise.race([fetch(req, { cache: 'no-cache' }), timeout(4000)])
         .then((res) => {
-          if (res && res.ok) cache.put(req, res.clone());
+          if (res && res.ok) cache.put(key, res.clone());
           return res;
         })
-        .catch(() => cached);
-      if (cached) {
-        event.waitUntil(network);
-        return cached;
-      }
-      return network;
-    })
+        .catch(() => cache.match(key, { ignoreSearch: true }))
+    )
   );
 });

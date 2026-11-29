@@ -1,5 +1,6 @@
-// Offline cache for /treningpawel/. Bump VERSION when any precached file changes.
-const VERSION = 'treningpawel-v3';
+// Offline cache for /treningpawel/. Bump VERSION when any precached file changes,
+// and the ?v= tag on exercises.js in index.html when that file changes.
+const VERSION = 'treningpawel-v4';
 const PRECACHE = [
   '/treningpawel/',
   '/treningpawel/exercises.js',
@@ -37,7 +38,7 @@ self.addEventListener('fetch', (event) => {
   const key = req.mode === 'navigate' ? '/treningpawel/' : req;
   event.respondWith(
     caches.open(VERSION).then((cache) =>
-      Promise.race([fetch(req), timeout(4000)])
+      Promise.race([fetch(req, { cache: 'no-cache' }), timeout(4000)])
         .then((res) => {
           if (res && res.ok) cache.put(key, res.clone());
           return res;
