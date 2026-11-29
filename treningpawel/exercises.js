@@ -322,6 +322,11 @@
       start: { j: S({ elbow: [100, 62], hand: [102, 84] }), p: [{ t: 'db', at: 'hand' }] },
       end: { j: S({ elbow: [100, 62], hand: [108, 44] }), p: [{ t: 'db', at: 'hand' }] }
     },
+    seatedcalf: {
+      labels: ['Pięty w dół', 'Pięty w górę, pauza 1 s'],
+      start: { j: { head: [86, 50], sh: [86, 64], elbow: [96, 84], hand: [108, 98], hip: [88, 104], knee: [116, 104], foot: [116, 132] }, p: [{ t: 'rect', x: 66, y: 104, w: 36, h: 6 }, { t: 'rect', x: 80, y: 110, w: 5, h: 31 }, { t: 'rect', x: 118, y: 132, w: 24, h: 9 }, { t: 'limb', a: 'foot', b: [130, 132] }, { t: 'db', at: [110, 100] }] },
+      end: { j: { head: [86, 50], sh: [86, 64], elbow: [96, 80], hand: [108, 90], hip: [88, 102], knee: [117, 94], foot: [119, 121] }, p: [{ t: 'rect', x: 66, y: 104, w: 36, h: 6 }, { t: 'rect', x: 80, y: 110, w: 5, h: 31 }, { t: 'rect', x: 118, y: 132, w: 24, h: 9 }, { t: 'limb', a: 'foot', b: [130, 132] }, { t: 'db', at: [110, 91] }] }
+    },
     sideplank: {
       labels: ['Dobrze: linia prosta', 'Błąd: biodra opadają'],
       start: { j: { head: [54, 104], sh: [66, 112], elbow: [66, 138], hand: [86, 138], elbow2: [88, 104], hand2: [106, 118], hip: [110, 124], knee: [136, 131], foot: [160, 138] } },
@@ -364,6 +369,11 @@
       steps: ['Superseria: najpierw biceps, od razu potem triceps, dopiero wtedy przerwa.', 'Biceps: stań prosto, hantle w dłoniach, łokcie przy bokach. Uginaj ręce do barków i powoli opuszczaj.', 'Triceps: wyprosty ramion na wyciągu z liną (łokcie przy bokach, prostujesz w dół) albo francuskie wyciskanie hantli nad głową.', 'W dzienniku wpisz oba ciężary, np. 12/20×12.'],
       focus: ['Łokcie nieruchomo — pracuje tylko przedramię.', 'Powolne opuszczanie.', 'Lekki ciężar, pełny zakres.'],
       mistakes: ['Bujanie tułowiem przy uginaniu.', 'Łokcie uciekające do przodu przy wyprostach.']
+    },
+    seatedcalf: {
+      steps: ['Usiądź na ławce, kolana zgięte pod kątem prostym, przednia część stóp na podwyższeniu (płyta, stopień), pięty w powietrzu.', 'Połóż ciężką hantlę (albo talerz) na udach tuż przy kolanach i przytrzymaj ją rękami. Bez ławki: oprzyj się plecami o ścianę w pozycji „krzesełka” z ugiętymi kolanami.', 'Opuść pięty jak najniżej, potem wspnij się jak najwyżej na palce.', 'Zatrzymaj 1 s na górze i opuszczaj powoli (2 s).'],
+      focus: ['Kolana zgięte przez cały czas — wtedy pracuje mięsień płaszczkowaty, który na długich biegach męczy się pierwszy.', 'Pełny zakres ruchu, bez sprężynowania.', 'Ciężar tak dobrany, żeby 15. powtórzenie było trudne.'],
+      mistakes: ['Odpychanie hantli rękami zamiast pracy łydek.', 'Krótkie, szybkie powtórzenia w połowie zakresu.']
     },
     sideplank: {
       steps: ['Połóż się na boku, łokieć pod barkiem, nogi proste, stopy jedna na drugiej.', 'Unieś biodra, aż ciało będzie w jednej linii od głowy do stóp.', 'Trzymaj zadany czas, potem druga strona.', 'Copenhagen plank: górna noga na ławce (kolano lub stopa), dolna noga w powietrzu — mocno pracują przywodziciele.'],

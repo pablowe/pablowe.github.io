@@ -172,9 +172,18 @@ details.how ol, details.how ul { font-size: 15px; }
   <div class="card day"><b>Środa</b><div>Siłownia B · <a href="#b">otwórz</a></div></div>
   <div class="card day"><b>Czwartek</b><div>Wolne, 10 min mobilności</div></div>
   <div class="card day"><b>Piątek</b><div>Siłownia C · <a href="#c">otwórz</a></div></div>
-  <div class="card day"><b>Sobota</b><div>Bieg 50–70 min spokojnie albo rower 60–75 min</div></div>
+  <div class="card day"><b>Sobota</b><div>Długi bieg spokojnie 50–70 min; przed wiosennym półmaratonem stopniowo do 18–20 km. Rower 60–75 min tylko wtedy, gdy bolą łydki.</div></div>
   <div class="card day"><b>Niedziela</b><div>Wolne</div></div>
   <div class="note">Nie biegaj mocno dzień po treningu A. Spokojny trucht jest OK.</div>
+
+  <h3>Bieganie: wytrzymałość nóg</h3>
+  <p class="lead">Serce i płuca są w dobrej formie; ogranicza wytrzymałość mięśni nóg. Ona rośnie szybciej niż wydolność, więc da się to szybko nadrobić.</p>
+  <ul>
+    <li><b>Dwa biegi w tygodniu, regularnie całą zimę.</b> Ścięgna i łydki przyzwyczajają się do obciążenia przez częstotliwość, nie przez pojedyncze mocne biegi.</li>
+    <li><b>Długi bieg do 18–20 km</b> przed wiosennym półmaratonem, wydłużany stopniowo, żeby 17. kilometr nie był nieznanym terenem.</li>
+    <li><b>Łydki 2× w tygodniu:</b> Trening B (wspięcia stojąc, 2 z 4 serii na jednej nodze) i Trening C (wspięcia ze zgiętymi kolanami).</li>
+    <li><b>Po półmaratonie co najmniej 3–4 tygodnie luzu</b> przed kolejnym startem na maksa.</li>
+  </ul>
 
   <h3>Ten tydzień</h3>
   <div class="card" id="checklist"></div>
@@ -234,7 +243,7 @@ details.how ol, details.how ul { font-size: 15px; }
         ['Podciąganie', 'Podciąganie (z gumą, jeśli trzeba)', '4 × 6–10', '2–3 min', 'Łokcie do żeber, pełny zwis na dole'],
         ['Nad głowę', 'Wyciskanie hantli nad głowę', '3 × 8–10', '60–90 s', 'Żebra w dół, bez wyginania pleców'],
         ['Skos', 'Wyciskanie hantli na skosie', '3 × 10', '60–90 s', 'Ławka ok. 30°'],
-        ['Łydki', 'Wspięcia na palce', '4 × 12–15', '60–90 s', 'Pełny zakres, pauza 1 s na górze'],
+        ['Łydki', 'Wspięcia na palce stojąc', '4 × 12–15', '60–90 s', '2 z 4 serii na jednej nodze (na każdą nogę); pełny zakres, pauza 1 s na górze'],
         ['Dead bug', 'Dead bug', '3 × 8 na stronę', '60–90 s', 'Lędźwie dociśnięte do podłogi']
       ]
     },
@@ -253,7 +262,8 @@ details.how ol, details.how ul { font-size: 15px; }
         ['Poręcze / rozpiętki', 'Pompki na poręczach albo rozpiętki', '3 × 10–12', '60–90 s', 'Łokcie do tyłu, barki nisko'],
         ['Bokiem', 'Unoszenie hantli bokiem', '4 × 12–15', '60–90 s', 'Lekki ciężar, do wysokości barków'],
         ['Bic + tric', 'Biceps + triceps w superserii', '3 × 12', '60–90 s', 'Najpierw biceps, od razu triceps, potem przerwa'],
-        ['Deska bok (s)', 'Deska bokiem albo Copenhagen plank', '3 × 20–30 s', '60–90 s', 'Biodra wysoko, ciało w jednej linii']
+        ['Deska bok (s)', 'Deska bokiem albo Copenhagen plank', '3 × 20–30 s', '60–90 s', 'Biodra wysoko, ciało w jednej linii'],
+        ['Łydki zgięte', 'Wspięcia na palce ze zgiętymi kolanami', '3 × 15', '60 s', 'Siedząc z hantlą na kolanach albo oparty plecami o ścianę; wzmacnia mięsień płaszczkowaty']
       ]
     }
   };
@@ -261,7 +271,7 @@ details.how ol, details.how ul { font-size: 15px; }
   const KEYS = {
     a: ['squat', 'benchbar', 'barrow', 'bulgarian', 'legcurl', 'pallof'],
     b: ['rdlbar', 'pullup', 'ohp', 'incline', 'calf', 'deadbug'],
-    c: ['hipthrust', 'goblet', 'pulldown', 'dips', 'lateral', 'curl', 'sideplank']
+    c: ['hipthrust', 'goblet', 'pulldown', 'dips', 'lateral', 'curl', 'sideplank', 'seatedcalf']
   };
   // Week 1 starts Monday 23 Nov 2026; clamp to 1–14.
   function currentWeek() {
@@ -384,7 +394,7 @@ details.how ol, details.how ul { font-size: 15px; }
   });
 
   // ---------- weekly checklist ----------
-  const ITEMS = ['Pon: Trening A', 'Wt: bieg spokojny 40–50 min', 'Śr: Trening B', 'Czw: 10 min mobilności', 'Pt: Trening C', 'Sob: bieg 50–70 min albo rower', 'Codziennie w domu 5–10 min', 'Kreatyna codziennie'];
+  const ITEMS = ['Pon: Trening A', 'Wt: bieg spokojny 40–50 min', 'Śr: Trening B', 'Czw: 10 min mobilności', 'Pt: Trening C', 'Sob: długi bieg spokojnie', 'Codziennie w domu 5–10 min', 'Kreatyna codziennie'];
   const week = load(WEEK_KEY, {});
   const list = document.getElementById('checklist');
   list.innerHTML = ITEMS.map((t, i) =>
