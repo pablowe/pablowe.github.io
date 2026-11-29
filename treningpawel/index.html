@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trening Pawel</title>
+<meta name="description" content="Plan treningowy na zimę 2026/27: 3 × siłownia + bieganie.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f6f5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Trening">
+<link rel="manifest" href="/treningpawel/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<style>
+:root {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-2: #efeee9;
+  --text: #1d1d1b;
+  --muted: #6a6a64;
+  --line: #dddcd5;
+  --accent: #1f6f5c;
+  --accent-soft: #dcefe8;
+  --warn-soft: #fbefd9;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121412;
+    --surface: #1b1e1c;
+    --surface-2: #232724;
+    --text: #ecece8;
+    --muted: #a3a59f;
+    --line: #333833;
+    --accent: #5fc4a6;
+    --accent-soft: #1d3a31;
+    --warn-soft: #3a3020;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 140px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+header {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 0;
+}
+header h1 { margin: 0 0 8px; font-size: 18px; letter-spacing: -0.01em; }
+nav { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
+nav::-webkit-scrollbar { display: none; }
+nav button {
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font: inherit; font-size: 15px;
+  cursor: pointer;
+}
+nav button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { nav button[aria-selected="true"] { color: #0d1411; } }
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+section[hidden] { display: none; }
+h2 { font-size: 22px; margin: 4px 0 8px; letter-spacing: -0.01em; }
+h3 { font-size: 17px; margin: 24px 0 8px; }
+p { margin: 0 0 12px; }
+.lead { color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 12px; }
+.note { background: var(--accent-soft); border-radius: var(--radius); padding: 12px 14px; margin: 12px 0; }
+.warn { background: var(--warn-soft); }
+ul, ol { margin: 0 0 12px; padding-left: 20px; }
+li { margin: 4px 0; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--surface-2); font-weight: 600; font-size: 13px; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+.ex { display: grid; gap: 2px; }
+.ex-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.ex-name { font-weight: 600; }
+.ex-sets { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--accent); font-weight: 600; }
+.ex-meta { color: var(--muted); font-size: 14px; }
+.day { display: grid; grid-template-columns: 96px 1fr; gap: 10px; }
+.day b { display: block; }
+.day a { color: var(--accent); }
+.check { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.check:last-child { border-bottom: 0; }
+.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+.log { min-width: 640px; }
+.log th:first-child, .log td:first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.log th:first-child { background: var(--surface-2); }
+.log td { padding: 4px; }
+.log td:first-child { padding: 8px 10px; white-space: nowrap; font-size: 14px; }
+.log td:first-child small { display: block; color: var(--muted); }
+.log input {
+  width: 100%; min-width: 64px;
+  border: 1px solid transparent; border-radius: 8px;
+  background: var(--surface-2); color: var(--text);
+  padding: 8px 6px; font: inherit; font-size: 16px; text-align: center;
+}
+.log input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+.light-week td:first-child small { color: var(--accent); }
+.row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 16px; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.status { font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+.week-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+.week-pick select { font: inherit; font-size: 16px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.quick { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.quick input {
+  width: 110px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface-2); color: var(--text);
+  padding: 8px 10px; font: inherit; font-size: 16px; text-align: center;
+}
+.quick input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+.quick label { font-size: 14px; color: var(--muted); }
+.quick small { font-size: 13px; color: var(--muted); }
+details.how { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+details.how summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 15px; list-style: none; padding: 4px 0; }
+details.how summary::-webkit-details-marker { display: none; }
+details.how summary::after { content: " ▾"; }
+details.how[open] summary::after { content: " ▴"; }
+details.how h4 { font-size: 14px; margin: 12px 0 4px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+details.how ol, details.how ul { font-size: 15px; }
+.figs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 4px; }
+.figs figure { margin: 0; background: var(--surface-2); border-radius: 10px; padding: 6px 4px 4px; }
+.figs svg { display: block; width: 100%; height: auto; }
+.figs figcaption { text-align: center; font-size: 12px; color: var(--muted); padding: 2px 0 2px; }
+.figs .floor { stroke: var(--line); stroke-width: 2; }
+.figs .limb { stroke: var(--text); stroke-width: 6; stroke-linecap: round; }
+.figs .limb.far { opacity: .35; }
+.figs .torso { stroke-width: 9; }
+.figs .head { fill: var(--text); }
+.figs .eq { fill: var(--line); }
+.figs .eq-bar { stroke: var(--line); stroke-width: 6; stroke-linecap: round; }
+.figs .cable { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.figs .db line { stroke: var(--accent); stroke-width: 3; }
+.figs .db rect { fill: var(--accent); }
+.figs .plate { fill: none; stroke: var(--accent); stroke-width: 4; }
+.figs .hub, .figs .pad { fill: var(--accent); }
+.mistakes li::marker { color: #c0563b; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trening Pawła</h1>
+  <nav role="tablist" aria-label="Sekcje">
+    <button role="tab" data-tab="plan">Plan</button>
+    <button role="tab" data-tab="tydzien">Tydzień</button>
+    <button role="tab" data-tab="a">Trening A</button>
+    <button role="tab" data-tab="b">Trening B</button>
+    <button role="tab" data-tab="c">Trening C</button>
+  </nav>
+</header>
+
+<main>
+<!-- PLAN -->
+<section id="plan" role="tabpanel">
+  <h2>Plan treningowy: zima 2026/27</h2>
+  <p class="lead">Od 22 listopada. Cel: więcej siły w nogach i lepsza sylwetka, a od marca bieganie na pierwszym miejscu (cel: półmaraton poniżej 2:00).</p>
+
+  <h3>Etapy</h3>
+  <div class="card"><b>Tyg. 1–2 · 23 lis – 6 gru · wdrożenie</b><br>Siłownia 3× FBW, o jedną serię mniej w każdym ćwiczeniu. Bieg 1–2× spokojnie. Cel: wejść w rytm bez dużych zakwasów.</div>
+  <div class="card"><b>Grudzień – połowa lutego · budowa</b><br>Siłownia 3× FBW (A/B/C). Bieg 1–2× spokojnie lub rower. Cel: budowa mięśni i siły.</div>
+  <div class="card"><b>Druga połowa lutego · przejście</b><br>Siłownia 2–3×, bieganie 3×.</div>
+  <div class="card"><b>Od marca · bieganie</b><br>Siłownia 2× po 45 min, bieganie na pierwszym miejscu. Cel: utrzymać mięśnie i siłę.</div>
+  <div class="note">Lżejsze tygodnie (połowa serii, ten sam ciężar): święta (tydz. 5, 21–27 gru) i druga połowa stycznia (tydz. 9, 18–24 sty).</div>
+
+  <h3>Jak dokładać ciężaru</h3>
+  <ul>
+    <li>Kończ serię, gdy zostają ci 1–3 powtórzenia w zapasie.</li>
+    <li>Gdy zrobisz górę zakresu we wszystkich seriach, dodaj ciężar (sztanga +2,5 kg, hantle +1–2 kg).</li>
+    <li>Co 5–6 tygodni lżejszy tydzień: połowa serii, ten sam ciężar.</li>
+    <li>Pierwsze 2 tygodnie: o jedną serię mniej w każdym ćwiczeniu.</li>
+    <li>Ćwiczenie możesz zamienić na podobne (np. przysiad na hack przysiad), ale schemat zostaje ten sam.</li>
+  </ul>
+
+  <h3>Codziennie w domu (5–10 min, na zmianę)</h3>
+  <ul>
+    <li><b>Dzień 1:</b> pompki 3× prawie do upadku, mostek biodrowy na jednej nodze 2×12, deska bokiem.</li>
+    <li><b>Dzień 2:</b> rozciąganie zginaczy bioder, pozycja 90/90, głęboki przysiad 1–2 min, łydki.</li>
+    <li><b>Dzień 3:</b> wspięcia na palce na jednej nodze 3×15, dead bug, bird dog.</li>
+  </ul>
+
+  <h3>Luty: przejście</h3>
+  <ul>
+    <li>Bieganie 3× w tygodniu: 2 spokojne + 1 z rytmami (6×20 s szybko) albo lekkim tempem.</li>
+    <li>Siłownia 2–3×. Nogi: 2–3 ciężkie serie (przysiad, martwy ciąg rumuński), bez wykroków do upadku.</li>
+    <li>Góra ciała bez zmian.</li>
+  </ul>
+
+  <h3>Od marca: bieganie na pierwszym miejscu</h3>
+  <ul>
+    <li>Siłownia 2× w tygodniu po około 45 min.</li>
+    <li>Nogi: 2–3 ciężkie serie po 3–5 powtórzeń + skoki (skoki na skrzynię, skipy).</li>
+    <li>Góra ciała: 2–3 serie na partię, wystarczy, żeby utrzymać mięśnie.</li>
+    <li>Siłownia w dzień mocnego biegu (po nim) albo daleko od niego, nigdy dzień przed długim wybieganiem.</li>
+  </ul>
+
+  <h3>Jedzenie i suplementy</h3>
+  <ul>
+    <li>Obecna dieta + shake (ok. 150 kcal) daje lekki plus kalorii, dobry do budowania mięśni.</li>
+    <li>Jeśli waga stoi przez 3 tygodnie, dodaj 150–200 kcal.</li>
+    <li>Białka masz wystarczająco; resztę kalorii lepiej dać w węglowodanach pod treningi.</li>
+    <li>Kreatyna: 3–5 g codziennie, o dowolnej porze. Na początku waga może wzrosnąć o 1–2 kg przez wodę.</li>
+  </ul>
+</section>
+
+<!-- TYDZIEŃ -->
+<section id="tydzien" role="tabpanel" hidden>
+  <h2>Plan tygodnia</h2>
+  <p class="lead">Grudzień – połowa lutego. Dni możesz przesuwać, byle między siłowniami był dzień przerwy.</p>
+  <div class="card day"><b>Poniedziałek</b><div>Siłownia A · <a href="#a">otwórz</a></div></div>
+  <div class="card day"><b>Wtorek</b><div>Bieg spokojny 40–50 min (strefa 2, swobodnie pogadasz)</div></div>
+  <div class="card day"><b>Środa</b><div>Siłownia B · <a href="#b">otwórz</a></div></div>
+  <div class="card day"><b>Czwartek</b><div>Wolne, 10 min mobilności</div></div>
+  <div class="card day"><b>Piątek</b><div>Siłownia C · <a href="#c">otwórz</a></div></div>
+  <div class="card day"><b>Sobota</b><div>Bieg 50–70 min spokojnie albo rower 60–75 min</div></div>
+  <div class="card day"><b>Niedziela</b><div>Wolne</div></div>
+  <div class="note">Nie biegaj mocno dzień po treningu A. Spokojny trucht jest OK.</div>
+
+  <h3>Ten tydzień</h3>
+  <div class="card" id="checklist"></div>
+  <div class="row-actions"><button class="btn" id="reset-week">Nowy tydzień — wyczyść</button></div>
+</section>
+
+<section id="a" role="tabpanel" hidden></section>
+<section id="b" role="tabpanel" hidden></section>
+<section id="c" role="tabpanel" hidden></section>
+</main>
+
+<script src="/treningpawel/exercises.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ---------- storage (safe in private mode) ----------
+  const LOG_KEY = 'treningpawel-log-v1';
+  const WEEK_KEY = 'treningpawel-week-v1';
+  function load(key, fallback) {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+  }
+  // Ask the browser not to evict saved entries (best effort).
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+  // ---------- workouts ----------
+  const WORKOUTS = {
+    a: {
+      title: 'Trening A — nogi + klatka',
+      day: 'Poniedziałek',
+      lead: 'Poniedziałek · przerwy 2–3 min w przysiadzie i wyciskaniu, 60–90 s w pozostałych · kończ serię z 1–3 powtórzeniami w zapasie.',
+      warmup: '5 min rower lub orbitrek, 10 przysiadów bez obciążenia, 10 wymachów nóg w każdą stronę, 10 pompek, potem 2–3 serie rozgrzewkowe przysiadu z rosnącym ciężarem (pusta sztanga → ok. 70%).',
+      dates: ['23.11','30.11','7.12','14.12','21.12','28.12','4.01','11.01','18.01','25.01','1.02','8.02','15.02','22.02'],
+      example: '60×6',
+      note: 'Dzień po tym treningu tylko spokojny bieg.',
+      ex: [
+        ['Przysiad', 'Przysiad ze sztangą', '4 × 5–6', '2–3 min', 'Brzuch napięty, zejście co najmniej do równoległej'],
+        ['Wyciskanie', 'Wyciskanie sztangi leżąc', '4 × 6–8', '2–3 min', 'Łopatki ściągnięte, sztanga do dolnej części klatki'],
+        ['Wiosłowanie', 'Wiosłowanie sztangą', '3 × 8–10', '60–90 s', 'Tułów nieruchomo, sztanga do brzucha'],
+        ['Bułgarskie', 'Wykroki bułgarskie', '3 × 8 na nogę', '60–90 s', 'Ciężar na przedniej nodze'],
+        ['Uginanie nóg', 'Uginanie nóg na maszynie', '3 × 10–12', '60–90 s', 'Powolny powrót (2–3 s)'],
+        ['Pallof', 'Pallof press', '3 × 10 na stronę', '60–90 s', 'Tułów się nie obraca']
+      ]
+    },
+    b: {
+      title: 'Trening B — tył ciała + barki',
+      day: 'Środa',
+      lead: 'Środa · przerwy 2–3 min w martwym ciągu i podciąganiu, 60–90 s w pozostałych · kończ serię z 1–3 powtórzeniami w zapasie.',
+      warmup: '5 min rower lub orbitrek, 10 skłonów z kijem na plecach (zawias biodrowy), 10 mostków biodrowych, 10 ściągnięć łopatek w zwisie na drążku, 2 lekkie serie RDL.',
+      dates: ['25.11','2.12','9.12','16.12','23.12','30.12','6.01','13.01','20.01','27.01','3.02','10.02','17.02','24.02'],
+      example: '60×8',
+      ex: [
+        ['RDL', 'Martwy ciąg rumuński', '3 × 8', '2–3 min', 'Biodra w tył, plecy proste, sztanga przy nogach'],
+        ['Podciąganie', 'Podciąganie (z gumą, jeśli trzeba)', '4 × 6–10', '2–3 min', 'Łokcie do żeber, pełny zwis na dole'],
+        ['Nad głowę', 'Wyciskanie hantli nad głowę', '3 × 8–10', '60–90 s', 'Żebra w dół, bez wyginania pleców'],
+        ['Skos', 'Wyciskanie hantli na skosie', '3 × 10', '60–90 s', 'Ławka ok. 30°'],
+        ['Łydki', 'Wspięcia na palce', '4 × 12–15', '60–90 s', 'Pełny zakres, pauza 1 s na górze'],
+        ['Dead bug', 'Dead bug', '3 × 8 na stronę', '60–90 s', 'Lędźwie dociśnięte do podłogi']
+      ]
+    },
+    c: {
+      title: 'Trening C — sylwetka',
+      day: 'Piątek',
+      lead: 'Piątek · przerwy 60–90 s · kończ serię z 1–3 powtórzeniami w zapasie.',
+      warmup: '5 min rower lub orbitrek, 10 mostków biodrowych, 10 przysiadów bez obciążenia, 10 pompek, 1 lekka seria hip thrust.',
+      dates: ['27.11','4.12','11.12','18.12','25.12','1.01','8.01','15.01','22.01','29.01','5.02','12.02','19.02','26.02'],
+      example: '80×10',
+      note: '25.12 i 1.01 to święta — te treningi pewnie przesuniesz.',
+      ex: [
+        ['Hip thrust', 'Hip thrust', '3 × 8–10', '60–90 s', 'Pełny wyprost bioder, pauza 1 s na górze'],
+        ['Goblet / skrzynia', 'Goblet squat albo wchodzenie na skrzynię', '3 × 10', '60–90 s', 'Klatka w górę, kolana nad palcami'],
+        ['Drążek / wiosło', 'Ściąganie drążka albo wiosłowanie hantlą', '3 × 10–12', '60–90 s', 'Łokcie w dół do żeber albo do biodra'],
+        ['Poręcze / rozpiętki', 'Pompki na poręczach albo rozpiętki', '3 × 10–12', '60–90 s', 'Łokcie do tyłu, barki nisko'],
+        ['Bokiem', 'Unoszenie hantli bokiem', '4 × 12–15', '60–90 s', 'Lekki ciężar, do wysokości barków'],
+        ['Bic + tric', 'Biceps + triceps w superserii', '3 × 12', '60–90 s', 'Najpierw biceps, od razu triceps, potem przerwa'],
+        ['Deska bok (s)', 'Deska bokiem albo Copenhagen plank', '3 × 20–30 s', '60–90 s', 'Biodra wysoko, ciało w jednej linii']
+      ]
+    }
+  };
+  const LIGHT_WEEKS = [5, 9];
+  const KEYS = {
+    a: ['squat', 'benchbar', 'barrow', 'bulgarian', 'legcurl', 'pallof'],
+    b: ['rdlbar', 'pullup', 'ohp', 'incline', 'calf', 'deadbug'],
+    c: ['hipthrust', 'goblet', 'pulldown', 'dips', 'lateral', 'curl', 'sideplank']
+  };
+  // Week 1 starts Monday 23 Nov 2026; clamp to 1–14.
+  function currentWeek() {
+    const start = new Date(2026, 10, 23);
+    const wk = Math.floor((Date.now() - start.getTime()) / (7 * 864e5)) + 1;
+    return Math.min(14, Math.max(1, wk));
+  }
+  const selWeek = { a: currentWeek(), b: currentWeek(), c: currentWeek() };
+  const getVal = (w, wk, e) => (log[w] && log[w]['w' + wk] && log[w]['w' + wk]['e' + e]) || '';
+  function prevHint(w, wk, e) {
+    for (let k = wk - 1; k >= 1; k--) { const v = getVal(w, k, e); if (v) return 'poprzednio: ' + v + ' (tydz. ' + k + ')'; }
+    return '';
+  }
+
+  const log = load(LOG_KEY, {});
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+  function renderWorkout(id) {
+    const w = WORKOUTS[id];
+    const el = document.getElementById(id);
+    const wkSel = selWeek[id];
+    const G = window.TRENINGADKA;
+    const exHtml = w.ex.map((e, j) => {
+      const key = KEYS[id][j];
+      const g = G && G.guide(key);
+      const list = (arr, cls) => '<' + (cls === 'ol' ? 'ol' : 'ul') + (cls === 'mistakes' ? ' class="mistakes"' : '') + '>' + arr.map((x) => '<li>' + esc(x) + '</li>').join('') + '</' + (cls === 'ol' ? 'ol' : 'ul') + '>';
+      const how = g ? '<details class="how"><summary>Jak wykonać</summary>' + G.figures(key) +
+        '<h4>Krok po kroku</h4>' + list(g.steps, 'ol') +
+        '<h4>Zwróć uwagę</h4>' + list(g.focus, 'ul') +
+        '<h4>Częste błędy</h4>' + list(g.mistakes, 'mistakes') + '</details>' : '';
+      return '<div class="card ex"><div class="ex-top"><span class="ex-name">' + esc(e[1]) + '</span><span class="ex-sets">' + esc(e[2]) + '</span></div>' +
+        '<span class="ex-meta">Przerwa ' + esc(e[3]) + ' · ' + esc(e[4]) + '</span>' +
+        '<div class="quick"><label for="q-' + id + j + '">Tydz. <span data-wklabel="' + id + '">' + wkSel + '</span>:</label>' +
+        '<input id="q-' + id + j + '" class="qin" type="text" autocomplete="off" placeholder="kg × powt." data-w="' + id + '" data-wk="' + wkSel + '" data-e="' + j + '" value="' + esc(getVal(id, wkSel, j)) + '">' +
+        '<small data-prev="' + id + j + '">' + esc(prevHint(id, wkSel, j)) + '</small></div>' +
+        how + '</div>';
+    }).join('');
+    const weekOpts = w.dates.map((d, i) => '<option value="' + (i + 1) + '"' + (i + 1 === wkSel ? ' selected' : '') + '>Tydzień ' + (i + 1) + ' · ' + d + (LIGHT_WEEKS.indexOf(i + 1) !== -1 ? ' (lżejszy)' : '') + '</option>').join('');
+
+    const head = '<tr><th>Tydz.</th>' + w.ex.map((e) => '<th>' + esc(e[0]) + '</th>').join('') + '</tr>';
+    const rows = w.dates.map((d, i) => {
+      const wk = i + 1;
+      const light = LIGHT_WEEKS.indexOf(wk) !== -1;
+      const cells = w.ex.map((e, j) => {
+        const v = (log[id] && log[id]['w' + wk] && log[id]['w' + wk]['e' + j]) || '';
+        return '<td><input type="text" autocomplete="off" enterkeyhint="next" aria-label="' + esc(e[0] + ', tydzień ' + wk) +
+          '" data-w="' + id + '" data-wk="' + wk + '" data-e="' + j + '" value="' + esc(v) + '" placeholder="–"></td>';
+      }).join('');
+      return '<tr' + (light ? ' class="light-week"' : '') + '><td>' + wk + '<small>' + d + (light ? ' · lżej' : '') + '</small></td>' + cells + '</tr>';
+    }).join('');
+
+    el.innerHTML =
+      '<h2>' + esc(w.title) + '</h2>' +
+      '<p class="lead">' + esc(w.lead) + '</p>' +
+      '<div class="note"><b>Rozgrzewka (8–10 min):</b> ' + esc(w.warmup) + '</div>' +
+      '<div class="week-pick"><label for="wk-' + id + '">Wpisujesz do:</label><select id="wk-' + id + '" data-weeksel="' + id + '">' + weekOpts + '</select></div>' +
+      exHtml +
+      '<p class="lead">Progresja: gdy zrobisz górę zakresu we wszystkich seriach, dodaj ciężar (sztanga +2,5 kg, hantle +1–2 kg). Tydz. 1–2: o jedną serię mniej.</p>' +
+      '<h3>Dziennik ciężarów</h3>' +
+      '<p>Wpisz ciężar i powtórzenia z ostatniej serii, np. ' + esc(w.example) + '. Zapisuje się automatycznie w tym telefonie.' + (w.note ? ' ' + esc(w.note) : '') + '</p>' +
+      '<p class="status" data-status="' + id + '"></p>' +
+      '<div class="table-wrap"><table class="log"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="row-actions"><button class="btn" data-export>Zapisz kopię (plik)</button><label class="btn">Wczytaj kopię<input type="file" accept="application/json" data-import hidden></label></div>';
+  }
+  Object.keys(WORKOUTS).forEach(renderWorkout);
+
+  // Card quick-inputs and the log table share data-w/data-wk/data-e, so one handler keeps both in sync.
+  document.addEventListener('input', (ev) => {
+    const t = ev.target;
+    if (!t.matches || !t.matches('.log input, .qin')) return;
+    const w = t.dataset.w, wkN = t.dataset.wk, eN = t.dataset.e, wk = 'w' + wkN, e = 'e' + eN;
+    log[w] = log[w] || {};
+    log[w][wk] = log[w][wk] || {};
+    if (t.value.trim()) log[w][wk][e] = t.value.trim(); else delete log[w][wk][e];
+    const ok = save(LOG_KEY, log);
+    document.querySelectorAll('input[data-w="' + w + '"][data-wk="' + wkN + '"][data-e="' + eN + '"]').forEach((i) => { if (i !== t) i.value = t.value; });
+    // A change in an earlier week can change the "previously" hint of the selected week.
+    w && KEYS[w].forEach((_, j) => { const p = document.querySelector('[data-prev="' + w + j + '"]'); if (p) p.textContent = prevHint(w, selWeek[w], j); });
+    const st = document.querySelector('[data-status="' + w + '"]');
+    if (st) st.textContent = ok ? 'Zapisano' : 'Nie udało się zapisać (tryb prywatny?) — zrób kopię do pliku.';
+  });
+
+  document.addEventListener('change', (ev) => {
+    const s = ev.target;
+    if (!s.matches || !s.matches('[data-weeksel]')) return;
+    const w = s.dataset.weeksel, wk = Number(s.value);
+    selWeek[w] = wk;
+    document.querySelectorAll('[data-wklabel="' + w + '"]').forEach((l) => { l.textContent = wk; });
+    document.querySelectorAll('.qin[data-w="' + w + '"]').forEach((i) => {
+      const j = Number(i.dataset.e);
+      i.dataset.wk = wk;
+      i.value = getVal(w, wk, j);
+      const p = document.querySelector('[data-prev="' + w + j + '"]');
+      if (p) p.textContent = prevHint(w, wk, j);
+    });
+  });
+
+  // ---------- backup ----------
+  document.addEventListener('click', (ev) => {
+    if (!ev.target.matches('[data-export]')) return;
+    const data = JSON.stringify({ log: log, week: load(WEEK_KEY, {}), saved: new Date().toISOString() }, null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'treningpawel-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  document.addEventListener('change', (ev) => {
+    if (!ev.target.matches('[data-import]')) return;
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    file.text().then((txt) => {
+      const data = JSON.parse(txt);
+      if (!data || typeof data.log !== 'object') throw new Error('bad file');
+      save(LOG_KEY, data.log);
+      if (data.week) save(WEEK_KEY, data.week);
+      location.reload();
+    }).catch(() => alert('To nie jest plik kopii tego planu.'));
+  });
+
+  // ---------- weekly checklist ----------
+  const ITEMS = ['Pon: Trening A', 'Wt: bieg spokojny 40–50 min', 'Śr: Trening B', 'Czw: 10 min mobilności', 'Pt: Trening C', 'Sob: bieg 50–70 min albo rower', 'Codziennie w domu 5–10 min', 'Kreatyna codziennie'];
+  const week = load(WEEK_KEY, {});
+  const list = document.getElementById('checklist');
+  list.innerHTML = ITEMS.map((t, i) =>
+    '<label class="check"><input type="checkbox" data-i="' + i + '"' + (week[i] ? ' checked' : '') + '><span>' + esc(t) + '</span></label>'
+  ).join('');
+  list.addEventListener('change', (ev) => { week[ev.target.dataset.i] = ev.target.checked; save(WEEK_KEY, week); });
+  document.getElementById('reset-week').addEventListener('click', () => {
+    Object.keys(week).forEach((k) => delete week[k]);
+    save(WEEK_KEY, week);
+    list.querySelectorAll('input').forEach((c) => { c.checked = false; });
+  });
+
+  // ---------- tabs ----------
+  const TABS = ['plan', 'tydzien', 'a', 'b', 'c'];
+  function show(id) {
+    if (TABS.indexOf(id) === -1) id = 'plan';
+    TABS.forEach((t) => { document.getElementById(t).hidden = t !== id; });
+    document.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
+    requestAnimationFrame(() => window.scrollTo(0, 0));
+  }
+  document.querySelector('nav').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (location.hash !== '#' + b.dataset.tab) location.hash = b.dataset.tab; else show(b.dataset.tab);
+  });
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+
+  // ---------- offline ----------
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('/treningpawel/sw.js', { scope: '/treningpawel/' }).catch(() => {}); });
+  }
+})();
+</script>
+</body>
+</html>
