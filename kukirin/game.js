@@ -471,17 +471,20 @@
     const gg = ctx.createLinearGradient(0, TOP, 0, H);
     gg.addColorStop(0, '#9dbb86'); gg.addColorStop(0.25, '#5f8f45'); gg.addColorStop(1, '#3f6e2e');
     ctx.fillStyle = gg; ctx.fillRect(0, TOP, W, H - TOP);
-    // far tree wall
+  }
+
+  // static tree line on the hilltop, drawn over the far end of the road to hide where it stops
+  function drawTreeWall(TOP) {
     const t = IMG.tree;
-    if (t) {
-      const th = H * 0.075, tw = th * t.width / t.height;
-      ctx.globalAlpha = 0.55;
-      const off = (-camX * 6) % tw;
-      for (let x = -tw + off; x < W + tw; x += tw * 0.55) {
-        ctx.drawImage(t, x, TOP - th * 0.9, tw, th);
-      }
-      ctx.globalAlpha = 1;
-    }
+    if (!t) return;
+    const th = H * 0.095, tw = th * t.width / t.height;
+    const off = (-camX * 6) % tw;
+    const base = TOP + th * 0.32;
+    ctx.globalAlpha = 0.6;
+    for (let x = -tw + off + tw * 0.27; x < W + tw; x += tw * 0.5) ctx.drawImage(t, x, base - th * 1.12, tw, th);
+    ctx.globalAlpha = 0.92;
+    for (let x = -tw + off; x < W + tw; x += tw * 0.5) ctx.drawImage(t, x, base - th, tw, th);
+    ctx.globalAlpha = 1;
   }
 
   function drawGround() {
@@ -532,8 +535,9 @@
     }
     // horizon haze
     const TOP = P(0, 0, FAR).y;
+    drawTreeWall(TOP);
     const hz = ctx.createLinearGradient(0, TOP - 4, 0, TOP + H * 0.06);
-    hz.addColorStop(0, 'rgba(225,238,232,0.95)'); hz.addColorStop(1, 'rgba(225,238,232,0)');
+    hz.addColorStop(0, 'rgba(225,238,232,0.55)'); hz.addColorStop(1, 'rgba(225,238,232,0)');
     ctx.fillStyle = hz; ctx.fillRect(0, TOP - 4, W, H * 0.06 + 4);
   }
 
