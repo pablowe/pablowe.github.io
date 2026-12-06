@@ -64,8 +64,26 @@
     if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
     try {
       AC = new (window.AudioContext || window.webkitAudioContext)();
-      master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination);
+      master = AC.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(AC.destination);
+      decodeHatfu();
     } catch (e) { AC = null; }
+  }
+  // recorded "ha-tfu" spit sample (BudgetPixel, CC BY 4.0)
+  let hatfuRaw = null, hatfuBuf = null, hatfuSrc = null;
+  fetch('assets/hatfu.wav').then(r => r.arrayBuffer()).then(b => { hatfuRaw = b; decodeHatfu(); }).catch(() => { });
+  function decodeHatfu() {
+    if (!AC || !hatfuRaw || hatfuBuf) return;
+    const raw = hatfuRaw; hatfuRaw = null;
+    AC.decodeAudioData(raw, buf => { hatfuBuf = buf; }, () => { });
+  }
+  function playHatfu() {
+    if (!AC || muted || !hatfuBuf) return false;
+    try { if (hatfuSrc) hatfuSrc.stop(); } catch (e) { }
+    const s = AC.createBufferSource(), g = AC.createGain();
+    s.buffer = hatfuBuf; g.gain.value = 1.6;
+    s.connect(g); g.connect(master); s.start();
+    hatfuSrc = s;
+    return true;
   }
   function tone(f0, f1, dur, type = 'sine', vol = 0.3, delay = 0) {
     if (!AC || muted) return;
@@ -91,7 +109,7 @@
     s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dur + 0.02);
   }
   const SFX = {
-    spit() { noise(0.16, 2400, 1.5, 0.5); noise(0.08, 900, 2, 0.3, 'bandpass', 0.02); tone(500, 180, 0.12, 'triangle', 0.15); },
+    spit() { if (playHatfu()) return; noise(0.16, 2400, 1.5, 0.5); noise(0.08, 900, 2, 0.3, 'bandpass', 0.02); tone(500, 180, 0.12, 'triangle', 0.15); },
     coin() { tone(988, 988, 0.07, 'square', 0.08); tone(1319, 1319, 0.16, 'square', 0.08, 0.06); },
     jump() { tone(300, 700, 0.18, 'sine', 0.2); },
     land() { noise(0.06, 400, 1, 0.15, 'lowpass'); },

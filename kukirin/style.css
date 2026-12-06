@@ -86,3 +86,5 @@ button.ghost { font: inherit; font-size: 18px; color: #fff; background: none; bo
   #rotate { display: flex; position: absolute; inset: 0; z-index: 10; background: #1e2a1d; color: #fff;
     align-items: center; justify-content: center; font-size: 24px; }
 }
+.credits { margin: 6px 0 0; font-size: 11px; opacity: .6; }
+.credits a { color: inherit; }
