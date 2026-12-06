@@ -8,8 +8,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Hejtujesz KUKIRINA?!?! – droga Oli do domu</title>
-<link rel="icon" href="assets/icon.png">
+<link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="manifest" href="/kukirin/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Kukirin">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -48,6 +50,7 @@
       </div>
       <button class="big" id="startBtn">JEDZIEMY!</button>
       <p class="best">Rekord: <span id="bestMenu">0</span></p>
+      <button class="ghost install hidden" id="installBtn">📲 Zainstaluj grę na telefonie</button>
     </div>
   </div>
 
@@ -73,6 +76,13 @@
   <div id="loading" class="screen"><p>Ładowanie…</p></div>
   <div id="rotate"><p>Obróć telefon pionowo 📱</p></div>
 </div>
+<div id="installSheet" class="hidden" role="dialog" aria-modal="true">
+  <div class="sheet-card">
+    <button id="installClose" aria-label="Zamknij">✕</button>
+    <div id="installBody"></div>
+  </div>
+</div>
 <script src="game.js"></script>
+<script src="pwa.js"></script>
 </body>
 </html>

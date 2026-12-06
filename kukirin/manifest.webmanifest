@@ -1,0 +1,20 @@
+{
+  "name": "Hejtujesz KUKIRINA?!?! – droga Oli do domu",
+  "short_name": "Kukirin",
+  "description": "Hulajnogą przez park: omijaj przeszkody i pluj na brokuły.",
+  "id": "/kukirin/",
+  "start_url": "/kukirin/?source=pwa",
+  "scope": "/kukirin/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#1e2a1d",
+  "theme_color": "#3d6b3a",
+  "lang": "pl",
+  "categories": ["games"],
+  "icons": [
+    { "src": "/kukirin/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/kukirin/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/kukirin/assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

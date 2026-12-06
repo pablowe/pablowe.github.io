@@ -104,3 +104,23 @@ button.ghost { font: inherit; font-size: 18px; color: #fff; background: none; bo
 }
 #boostBar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #ffd84a, #ff7a1f); }
 #boostBar span { position: relative; z-index: 2; display: block; text-align: center; font-weight: 900; font-size: 13px; line-height: 18px; color: #fff; text-shadow: 0 1px 2px #000; letter-spacing: 2px; }
+button.ghost.install { font-size: 15px; padding: 7px 18px; margin-top: 2px; }
+#installSheet {
+  position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(0,0,0,.55); padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.sheet-card {
+  position: relative; width: 100%; max-width: 460px; background: #fffaf0; color: #2b2320; border-radius: 22px;
+  padding: 22px 20px 20px; box-shadow: 0 -6px 30px rgba(0,0,0,.35); text-align: center; animation: sheetIn .25s ease-out;
+}
+@keyframes sheetIn { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-card h3 { margin: 0 0 8px; font-size: 22px; color: #3d6b3a; }
+.sheet-card p { margin: 6px 0; line-height: 1.45; font-size: 15px; }
+.sheet-card .big { margin-top: 12px; }
+#installClose { position: absolute; top: 8px; right: 10px; width: 36px; height: 36px; border: 0; background: none; font-size: 20px; color: #776; }
+.steps { text-align: left; margin: 8px 0 0; padding-left: 22px; font-size: 16px; line-height: 1.5; }
+.steps li { margin: 8px 0; }
+.steps small { display: block; color: #776; font-size: 13px; }
+.ico { width: 22px; height: 22px; vertical-align: -5px; color: #1f7ae0; margin-left: 2px; }
+.key { display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 6px; background: #ece4d6; text-align: center; }
+.qr { width: 220px; max-width: 70%; image-rendering: pixelated; margin-top: 8px; border-radius: 10px; }
