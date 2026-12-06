@@ -747,7 +747,38 @@
   $('resumeBtn').addEventListener('click', resume);
   $('pauseBtn').addEventListener('pointerdown', e => { e.stopPropagation(); pause(); });
   ui.pluj.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); spit(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { pause(); music.pause(); } else playMusic();
+  });
+
+  // ---------- background music ----------
+  const music = $('music');
+  const muteBtn = $('muteBtn');
+  music.volume = 0.6;
+  muted = localStorage.getItem('kukirin_muted') === '1';
+  function syncMute() {
+    music.muted = muted;
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    if (master) master.gain.value = muted ? 0 : 0.5;
+  }
+  function playMusic() {
+    if (document.hidden) return Promise.resolve();
+    return music.play().catch(() => { });
+  }
+  // browsers block sound until the first interaction: try now, retry on any touch/key
+  const unlock = () => {
+    playMusic().then(() => {
+      if (!music.paused) ['pointerdown', 'touchend', 'keydown', 'click'].forEach(ev => window.removeEventListener(ev, unlock, true));
+    });
+  };
+  ['pointerdown', 'touchend', 'keydown', 'click'].forEach(ev => window.addEventListener(ev, unlock, true));
+  muteBtn.addEventListener('pointerdown', e => {
+    e.stopPropagation(); e.preventDefault();
+    muted = !muted; localStorage.setItem('kukirin_muted', muted ? '1' : '0');
+    syncMute(); playMusic();
+  });
+  syncMute();
+  playMusic();
 
   // touch / mouse gestures on the canvas
   let tp = null;

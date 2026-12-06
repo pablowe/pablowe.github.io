@@ -25,6 +25,11 @@ canvas { display: block; height: 100%; width: 100%; max-width: 620px; background
   border-radius: 10px; border: 2px solid rgba(255,255,255,.7); background: linear-gradient(#4aa8e8, #1f6fb4);
   color: #fff; font-size: 16px; font-weight: 900; pointer-events: auto; box-shadow: 0 3px 0 rgba(0,0,0,.3);
 }
+#muteBtn {
+  position: absolute; z-index: 20; left: max(10px, calc(50% - 300px)); bottom: calc(22px + env(safe-area-inset-bottom));
+  width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7);
+  background: rgba(30, 44, 70, .75); font-size: 20px; line-height: 1; padding: 0; touch-action: none;
+}
 #shieldIco { position: absolute; right: 12px; top: calc(92px + env(safe-area-inset-top)); width: 40px; height: 44px;
   background: url(assets/shield_glow.png) center/contain no-repeat; animation: pulse 1s infinite alternate; }
 @keyframes pulse { from { transform: scale(.9); } to { transform: scale(1.08); } }
