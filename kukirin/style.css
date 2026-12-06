@@ -95,3 +95,5 @@ button.ghost { font: inherit; font-size: 18px; color: #fff; background: none; bo
 }
 #menu h1 { font-size: 54px; }
 .menu-top, .menu-bottom { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+#menu h1 { font-size: 46px; line-height: 1.02; letter-spacing: 1px; }
+#menu h1 .h1-small { font-size: 32px; letter-spacing: 2px; }
