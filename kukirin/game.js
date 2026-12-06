@@ -480,10 +480,13 @@
     const th = H * 0.095, tw = th * t.width / t.height;
     const off = (-camX * 6) % tw;
     const base = TOP + th * 0.32;
+    // keep a gap where the road crests the hill so no trunks sit on the road
+    const c = P(0, 0, FAR), gap = Math.max(tw * 0.9, 3.4 * c.s);
+    const clear = x => x + tw * 0.82 < c.x - gap / 2 || x + tw * 0.18 > c.x + gap / 2;
     ctx.globalAlpha = 0.6;
-    for (let x = -tw + off + tw * 0.27; x < W + tw; x += tw * 0.5) ctx.drawImage(t, x, base - th * 1.12, tw, th);
+    for (let x = -tw + off + tw * 0.27; x < W + tw; x += tw * 0.5) if (clear(x)) ctx.drawImage(t, x, base - th * 1.12, tw, th);
     ctx.globalAlpha = 0.92;
-    for (let x = -tw + off; x < W + tw; x += tw * 0.5) ctx.drawImage(t, x, base - th, tw, th);
+    for (let x = -tw + off; x < W + tw; x += tw * 0.5) if (clear(x)) ctx.drawImage(t, x, base - th, tw, th);
     ctx.globalAlpha = 1;
   }
 
