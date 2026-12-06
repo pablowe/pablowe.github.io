@@ -3,7 +3,7 @@
   'use strict';
 
   // ---------- assets ----------
-  const NAMES = ['girl_back', 'girl_front', 'girl_lean', 'boy_front', 'boy_hit', 'boy_run',
+  const NAMES = ['girl_back', 'girl_front', 'boy_front', 'boy_hit', 'boy_run',
     'duck1', 'duck1_r', 'duck_fly', 'duck_fly_r', 'duck_flap1', 'duck_flap1_r',
     'coin1', 'coin2', 'coin3', 'shield', 'shield_glow', 'spit', 'splat',
     'cone', 'barrier', 'barrier_small', 'crate', 'barrel', 'trash', 'block', 'bench',
