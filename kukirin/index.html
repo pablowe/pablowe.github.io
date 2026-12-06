@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#3d6b3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Kukirin – hulajnogą przez park</title>
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <button id="pauseBtn" aria-label="Pauza">❚❚</button>
+    <div class="pill" id="scoreBox">0</div>
+    <div class="pill small" id="distBox">0 m</div>
+    <div class="pill right" id="coinBox"><span class="coin-ico"></span><span id="coinTxt">0</span></div>
+    <div class="pill right small" id="boyBox">🎯 <span id="boyTxt">0</span></div>
+    <div id="shieldIco" class="hidden"></div>
+  </div>
+
+  <button id="plujBtn" class="hidden" aria-label="Pluj">
+    <span class="lbl">PLUJ!</span>
+    <span id="plujCd"></span>
+  </button>
+
+  <div id="toast"></div>
+
+  <div id="menu" class="screen">
+    <h1>KUKIRIN</h1>
+    <p class="sub">hulajnogą przez park</p>
+    <img src="assets/girl_front.png" class="hero" alt="">
+    <div class="howto">
+      <div><b>⬅ ➡</b> przesuń palcem – zmień pas</div>
+      <div><b>⬆</b> przesuń w górę – skok</div>
+      <div><b>PLUJ!</b> albo stuknij – pluj na chłopaków</div>
+    </div>
+    <button class="big" id="startBtn">JEDZIEMY!</button>
+    <p class="best">Rekord: <span id="bestMenu">0</span></p>
+  </div>
+
+  <div id="pause" class="screen hidden">
+    <h2>Pauza</h2>
+    <button class="big" id="resumeBtn">Dalej</button>
+    <button class="ghost" id="quitBtn">Menu</button>
+  </div>
+
+  <div id="over" class="screen hidden">
+    <h2 id="overTitle">Auć!</h2>
+    <div class="stats">
+      <div><span>Wynik</span><b id="oScore">0</b></div>
+      <div><span>Dystans</span><b id="oDist">0 m</b></div>
+      <div><span>Monety</span><b id="oCoins">0</b></div>
+      <div><span>Opluci</span><b id="oBoys">0</b></div>
+    </div>
+    <p class="best" id="oBest"></p>
+    <button class="big" id="againBtn">Jeszcze raz</button>
+    <button class="ghost" id="menuBtn">Menu</button>
+  </div>
+
+  <div id="loading" class="screen"><p>Ładowanie…</p></div>
+  <div id="rotate"><p>Obróć telefon pionowo 📱</p></div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
