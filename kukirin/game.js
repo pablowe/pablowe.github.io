@@ -3,7 +3,7 @@
   'use strict';
 
   // ---------- assets ----------
-  const NAMES = ['girl_back', 'girl_front', 'boy_front', 'boy_hit', 'boy_run',
+  const NAMES = ['girl_back', 'girl_front', 'girl_side', 'girl_push', 'clinic', 'boy_front', 'boy_hit', 'boy_run',
     'duck1', 'duck1_r', 'duck_fly', 'duck_fly_r', 'duck_flap1', 'duck_flap1_r',
     'coin1', 'coin2', 'coin3', 'shield', 'shield_glow', 'spit', 'splat',
     'cone', 'barrier', 'barrier_small', 'crate', 'barrel', 'trash', 'block', 'bench',
@@ -165,11 +165,66 @@
       player: { lane: 0, x: 0, y: 0, vy: 0, tilt: 0, spitT: 0, shield: false, inv: 0, crashT: 0, rot: 0 },
       ents: [], deco: [], spits: [], parts: [], texts: [],
       nextRow: 30, nextDeco: 0, nextTree: 0, nextLamp: 0, boyTimer: 9, spitCd: 0,
-      lastMilestone: 0, sinceShield: 0,
+      lastMilestone: 0, sinceShield: 0, camT: 0, introT: 0,
     };
     // pre-populate scenery so the park is not empty at start
     for (let z = -2; z < FAR; z += 1) {
       spawnScenery(z);
+    }
+    // the rehab clinic the girl leaves at the start, on the right side of the road
+    G.deco = G.deco.filter(d => !(d.x > 0 && d.z < CLINIC.z + 2.5));
+    G.clinic = { kind: 'clinic', x: CLINIC.x, z: CLINIC.z, h: CLINIC.h };
+    G.deco.push(G.clinic);
+  }
+  // clinic: 800x660 sprite, front at z, left edge just behind the sidewalk
+  const CLINIC = { z: 13, h: 4.6 };
+  CLINIC.w = CLINIC.h * 800 / 660;
+  CLINIC.x = 2.6 + CLINIC.w / 2;
+  const DOOR_X = 2.6 + CLINIC.w * 0.31;
+  const MENU_CAM = 4.05;
+  function menuPose() {
+    const p = G.player;
+    p.img = 'girl_front'; p.flip = false; p.x = DOOR_X - 0.45; p.z = CLINIC.z - 0.8; p.y = 0;
+    G.camT = MENU_CAM;
+  }
+  const ease = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+  const lerp = (a, b, k) => a + (b - a) * k;
+  // cutscene: walk out of the clinic, hop on the scooter, ride onto the road
+  const IA = 1.3, IB = 2.2, IC = 3.3;
+  function updateIntro(dt) {
+    const g = G, p = g.player;
+    g.introT += dt; g.t += dt;
+    const t = g.introT, x0 = DOOR_X - 0.45, z0 = CLINIC.z - 0.8;
+    if (t < IA) {
+      const k = ease(t / IA);
+      p.img = 'girl_front'; p.flip = false;
+      p.x = lerp(x0, 2.2, k); p.z = lerp(z0, 7.2, k);
+      p.y = Math.abs(Math.sin(t * 8)) * 0.07;
+    } else if (t < IB) {
+      const k = (t - IA) / (IB - IA);
+      p.img = k < 0.45 ? 'girl_push' : 'girl_side'; p.flip = true;
+      p.x = lerp(2.2, 0.35, ease(k)); p.z = lerp(7.2, 2.4, k);
+      p.y = k < 0.4 ? Math.sin(k / 0.4 * Math.PI) * 0.4 : 0;
+      if (!g.hopped && k > 0.05) { g.hopped = true; SFX.jump(); }
+    } else {
+      const k = ease(Math.min(1, (t - IB) / (IC - IB)));
+      p.img = 'girl_back'; p.flip = false;
+      p.x = lerp(0.35, 0, k); p.z = lerp(2.4, 0, k); p.y = 0;
+      g.speed = 12 * k;
+    }
+    g.camT = MENU_CAM * (1 - ease(clamp((t - IA * 0.6) / (IC - IA * 0.6), 0, 1)));
+    camX += (g.camT - camX) * Math.min(1, dt * 8);
+    const mv = t < IB ? 0 : g.speed * dt;
+    g.dist += mv;
+    g.nextDeco -= mv; while (g.nextDeco <= 0) { spawnScenery(FAR + g.nextDeco); g.nextDeco += 1; }
+    for (const d of g.deco) d.z -= mv;
+    g.deco = g.deco.filter(d => d.z > -3);
+    if (t >= IC) {
+      p.img = null; p.x = 0; p.z = 0; p.lane = 0;
+      state = 'play';
+      show(ui.hud, true); show(ui.pluj, true);
+      lastHud = '';
+      toast('Jedziemy! 🛴', 900);
     }
   }
 
@@ -517,6 +572,14 @@
     line3(-2.18, 0, Z0, Z1); line3(2.18, 0, Z0, Z1);
     ctx.stroke();
 
+    // paved forecourt in front of the clinic
+    const gap = fenceGap(1);
+    if (gap && gap[1] > Z0) {
+      ctx.fillStyle = '#c9c2b6'; quad(2.75, CLINIC.x + CLINIC.w / 2, Math.max(Z0, gap[0]), gap[1]); ctx.fill();
+      ctx.strokeStyle = 'rgba(90,85,78,0.35)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let z = gap[0] + 0.9; z < gap[1]; z += 0.9) if (z > Z0) { const a = P(2.75, 0, z), b = P(CLINIC.x + CLINIC.w / 2, 0, z); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      ctx.stroke();
+    }
     // road edge lines
     ctx.fillStyle = '#eceae4';
     quad(-1.47, -1.39, Z0, Z1); ctx.fill(); quad(1.39, 1.47, Z0, Z1); ctx.fill();
@@ -544,12 +607,17 @@
     ctx.fillStyle = hz; ctx.fillRect(0, TOP - 4, W, H * 0.06 + 4);
   }
 
+  function fenceGap(side) {
+    const c = G.clinic;
+    return side > 0 && c && c.z > -3 ? [c.z - 6.5, c.z + 0.3] : null;
+  }
   function drawFence(side) {
-    const x = side * 2.85, off = G.dist % 0.55;
+    const x = side * 2.85, off = G.dist % 0.55, gap = fenceGap(side);
+    const inGap = z => gap && z > gap[0] && z < gap[1];
     ctx.strokeStyle = '#2c3348';
     ctx.beginPath();
     for (let z = -off - 2; z < FAR - 4; z += 0.55) {
-      if (z < -2.4) continue;
+      if (z < -2.4 || inGap(z)) continue;
       const b = P(x, 0.05, z), t = P(x, 1.05, z);
       ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y);
     }
@@ -558,12 +626,20 @@
     ctx.lineWidth = 2.5;
     for (const y of [0.95, 0.25]) {
       ctx.beginPath();
-      line3(x, y, -2.4, FAR - 4); ctx.stroke();
+      if (!gap) line3(x, y, -2.4, FAR - 4);
+      else {
+        if (gap[0] > -2.4) line3(x, y, -2.4, gap[0]);
+        line3(x, y, Math.max(-2.4, gap[1]), FAR - 4);
+      }
+      ctx.stroke();
     }
     // posts
     ctx.fillStyle = '#232a3c';
     const poff = G.dist % 4.4;
-    for (let z = -poff - 2; z < FAR - 6; z += 4.4) {
+    const posts = [];
+    for (let z = -poff - 2; z < FAR - 6; z += 4.4) if (z >= -2.4 && !inGap(z)) posts.push(z);
+    if (gap) posts.push(gap[0], gap[1]);
+    for (const z of posts) {
       if (z < -2.4) continue;
       const b = P(x, 0, z), t = P(x, 1.2, z);
       const w = Math.max(2, b.s * 0.09);
@@ -661,14 +737,14 @@
   }
 
   function drawPlayer() {
-    const p = G.player, img = IMG.girl_back;
+    const p = G.player, img = IMG[p.img || 'girl_back'], pz = p.z || 0;
     if (!img) return;
-    shadow(p.x, 0, 0.42 * (1 - Math.min(0.5, p.y / 3)), 0.35);
+    shadow(p.x, pz, 0.42 * (1 - Math.min(0.5, p.y / 3)), 0.35);
     if (p.inv > 0 && Math.floor(p.inv * 12) % 2 === 0) return;
     const sq = p.spitT > 0 ? 1 - Math.sin(p.spitT / 0.25 * Math.PI) * 0.06 : 1;
-    const bob = state === 'play' && p.y === 0 ? Math.sin(G.t * 14) * 0.015 : 0;
-    const rot = state === 'crash' ? p.rot : (p.x - p.lane) * -0.22 + p.tilt * 0.02;
-    sprite(img, p.x, p.y + bob, 0, 2.0, { rot, sy: sq, sx: 2 - sq });
+    const bob = state === 'play' && p.y === 0 ? Math.sin(G.t * 14) * 0.015 : state === 'menu' ? Math.sin(G.t * 2.2) * 0.02 : 0;
+    const rot = state === 'crash' ? p.rot : (state === 'menu' || state === 'intro') ? 0 : (p.x - p.lane) * -0.22 + p.tilt * 0.02;
+    sprite(img, p.x, p.y + bob, pz, 2.0, { rot, sy: sq, sx: 2 - sq, flip: p.flip });
     if (p.shield) {
       const q = P(p.x, p.y + 1.0, 0);
       ctx.save();
@@ -724,7 +800,7 @@
     const list = [];
     for (const d of g.deco) if (d.kind !== 'tree') list.push({ z: d.z, f: () => drawDeco(d) });
     for (const e of g.ents) list.push({ z: e.t === 'decal' ? e.z + 100 : e.z, f: () => drawEnt(e) });
-    list.push({ z: 0, f: drawPlayer });
+    list.push({ z: G.player.z || 0, f: drawPlayer });
     list.sort((a, b) => b.z - a.z);
     // decals drawn first (they lie on the road)
     for (const it of list) if (it.z >= 100) it.f();
@@ -783,8 +859,15 @@
     if (state !== 'pause') return;
     state = 'play'; show(ui.pause, false); last = performance.now();
   }
+  function startIntro() {
+    if (state !== 'menu') return;
+    initAudio();
+    state = 'intro'; G.introT = 0; G.hopped = false;
+    show(ui.menu, false);
+  }
   function toMenu() {
     state = 'menu';
+    newRun(); menuPose(); camX = G.camT;
     show(ui.pause, false); show(ui.over, false); show(ui.hud, false); show(ui.pluj, false); show(ui.menu, true);
     $('bestMenu').textContent = best;
   }
@@ -802,7 +885,7 @@
     show(ui.pluj, false); show(ui.over, true);
   }
 
-  $('startBtn').addEventListener('click', start);
+  $('startBtn').addEventListener('click', startIntro);
   $('againBtn').addEventListener('click', start);
   $('menuBtn').addEventListener('click', toMenu);
   $('quitBtn').addEventListener('click', toMenu);
@@ -871,7 +954,7 @@
 
   window.addEventListener('keydown', e => {
     const k = e.key;
-    if (state === 'menu' && (k === 'Enter' || k === ' ')) { start(); return; }
+    if (state === 'menu' && (k === 'Enter' || k === ' ')) { startIntro(); return; }
     if (state === 'over' && k === 'Enter') { start(); return; }
     if (k === 'p' || k === 'Escape') { state === 'pause' ? resume() : pause(); return; }
     if (k === 'ArrowLeft' || k === 'a') move(-1);
@@ -889,23 +972,19 @@
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (G && (state === 'play' || state === 'crash')) { update(dt); hud(); }
-    else if (G && state === 'menu') { // idle attract scroll behind the menu
-      G.speed = 8; const mv = G.speed * dt; G.dist += mv; G.t += dt;
-      G.nextDeco -= mv; while (G.nextDeco <= 0) { spawnScenery(FAR + G.nextDeco); G.nextDeco += 1; }
-      for (const d of G.deco) d.z -= mv; G.deco = G.deco.filter(d => d.z > -3);
-    }
+    else if (G && state === 'intro') updateIntro(dt);
+    else if (G && state === 'menu') { G.t += dt; camX += (G.camT - camX) * Math.min(1, dt * 4); }
     render();
     requestAnimationFrame(frame);
   }
 
   resize();
   loadAll().then(() => {
-    newRun();
     show(ui.loading, false);
     toMenu();
     requestAnimationFrame(frame);
   });
 
   // debug hook for automated testing
-  window.__kukirin = { get state() { return state; }, get G() { return G; }, start, spit, move, jump };
+  window.__kukirin = { get state() { return state; }, get G() { return G; }, start, startIntro, spit, move, jump };
 })();
