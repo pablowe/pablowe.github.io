@@ -3,7 +3,7 @@
   'use strict';
 
   // ---------- assets ----------
-  const NAMES = ['girl_back', 'girl_front', 'girl_side', 'girl_push', 'clinic', 'boy_front', 'boy_hit', 'boy_run',
+  const NAMES = ['boost', 'girl_back', 'girl_front', 'girl_side', 'girl_push', 'clinic', 'boy_front', 'boy_hit', 'boy_run',
     'duck1', 'duck1_r', 'duck_fly', 'duck_fly_r', 'duck_flap1', 'duck_flap1_r',
     'coin1', 'coin2', 'coin3', 'shield', 'shield_glow', 'spit', 'splat',
     'cone', 'barrier', 'barrier_small', 'crate', 'barrel', 'trash', 'block', 'bench',
@@ -143,6 +143,9 @@
     block() { tone(900, 300, 0.25, 'triangle', 0.2); noise(0.15, 3000, 1, 0.2); },
     quack() { tone(620, 380, 0.09, 'sawtooth', 0.12); tone(600, 360, 0.11, 'sawtooth', 0.12, 0.12); },
     whoosh() { noise(0.2, 1200, 0.6, 0.18); },
+    boost() { tone(180, 900, 0.45, 'sawtooth', 0.12); tone(240, 1200, 0.5, 'square', 0.06, 0.05); noise(0.5, 1800, 0.5, 0.25); },
+    boostEnd() { tone(700, 200, 0.3, 'triangle', 0.15); },
+    crash() { noise(0.25, 500, 0.8, 0.5, 'lowpass'); tone(260, 90, 0.2, 'square', 0.12); },
   };
   function buzz(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } }
 
@@ -150,7 +153,7 @@
   const $ = id => document.getElementById(id);
   const ui = {
     hud: $('hud'), score: $('scoreBox'), dist: $('distBox'), coin: $('coinTxt'), boys: $('boyTxt'),
-    shield: $('shieldIco'), pluj: $('plujBtn'), cd: $('plujCd'), toast: $('toast'),
+    boost: $('boostBar'), boostFill: $('boostFill'), shield: $('shieldIco'), pluj: $('plujBtn'), cd: $('plujCd'), toast: $('toast'),
     menu: $('menu'), pause: $('pause'), over: $('over'), loading: $('loading'),
   };
   let best = +(localStorage.getItem('kukirin_best') || 0);
@@ -165,7 +168,7 @@
       player: { lane: 0, x: 0, y: 0, vy: 0, tilt: 0, spitT: 0, shield: false, inv: 0, crashT: 0, rot: 0 },
       ents: [], deco: [], spits: [], parts: [], texts: [],
       nextRow: 30, nextDeco: 0, nextTree: 0, nextLamp: 0, boyTimer: 9, spitCd: 0,
-      lastMilestone: 0, sinceShield: 0, camT: 0, introT: 0,
+      lastMilestone: 0, sinceShield: 0, sinceBoost: 0, boostMul: 1, camT: 0, introT: 0,
     };
     // pre-populate scenery so the park is not empty at start
     for (let z = -2; z < FAR; z += 1) {
@@ -296,6 +299,37 @@
       g.sinceShield = 0;
       g.ents.push({ t: 'shield', x: pick(free), z: z + 1.5, pz: 0, y: 0.6, h: 0.65 });
     }
+    // rare wheelie booster
+    g.sinceBoost++;
+    if (!(g.player.boost > 0) && g.sinceBoost > 30 && Math.random() < 0.15) {
+      g.sinceBoost = 0;
+      g.ents.push({ t: 'boost', x: pick(free), z: z + 3, pz: 0, y: 0.65, h: 0.8 });
+    }
+  }
+
+  const BOOST_TIME = 3;
+  function startBoost() {
+    const p = G.player;
+    p.boost = BOOST_TIME;
+    SFX.boost(); buzz(50);
+    toast('WHEELIE! 🔥', 1200);
+  }
+  // knock things out of the way while boosting
+  function smash(e) {
+    const g = G, p = g.player;
+    const side = e.x >= p.x ? 1 : -1;
+    if (e.t === 'boy') {
+      e.st = 'hit'; e.vy = 5; e.slide = 9;
+      g.boys++; g.scoreBonus += 100;
+      SFX.splat(); floatText(e.x, 2.4, e.z, '+100', '#b8ff8a');
+    } else if (e.t === 'duck') {
+      e.fly = true; e.vy = 5; e.vx = side * 2; SFX.quack();
+    } else {
+      e.fly = true; e.y = 0; e.vy = rnd(5, 7); e.vx = side * rnd(2.5, 4.5); e.spin = side * rnd(5, 9); e.rot = 0;
+      SFX.crash(); g.scoreBonus += 20; floatText(e.x, 1.2, e.z, '+20', '#ffd84a');
+    }
+    burst(e.x, 0.6, e.z, '#ffb347', 12, 5);
+    buzz(25);
   }
 
   function spawnBoy() {
@@ -336,7 +370,7 @@
   // ---------- update ----------
   function hurt(cause) {
     const p = G.player;
-    if (p.inv > 0) return;
+    if (p.inv > 0 || p.boost > 0) return;
     if (p.shield) {
       p.shield = false; p.inv = 1.3;
       SFX.block(); buzz(60);
@@ -366,7 +400,13 @@
 
     if (playing) {
       g.t += dt;
-      g.speed = 12 + Math.min(20, g.t * 0.22);
+      g.boostMul += ((p.boost > 0 ? 1.9 : 1) - g.boostMul) * Math.min(1, dt * 5);
+      g.speed = (12 + Math.min(20, g.t * 0.22)) * g.boostMul;
+      if (p.boost > 0) {
+        p.boost -= dt;
+        if (Math.random() < 0.7) g.parts.push({ x: p.x + rnd(-0.15, 0.15), y: 0.05, z: -0.2, vx: rnd(-1, 1), vy: rnd(1, 2.5), vz: rnd(-2, 0), life: rnd(0.2, 0.4), c: pick(['#ffd84a', '#ff9a1f', '#fff3b0']), r: rnd(0.03, 0.06) });
+        if (p.boost <= 0) { p.boost = 0; p.inv = Math.max(p.inv, 0.9); SFX.boostEnd(); }
+      }
     } else if (state === 'crash') {
       g.speed = Math.max(0, g.speed - dt * 30);
     }
@@ -417,12 +457,15 @@
     for (const e of g.ents) {
       e.pz = e.z;
       e.z -= mv;
-      if (e.t === 'coin' || e.t === 'shield') {
+      if (e.t === 'coin' || e.t === 'shield' || e.t === 'boost') {
         if (!e.got && Math.abs(e.z) < 0.6 && Math.abs(e.x - p.x) < 0.5 && Math.abs((e.y) - (p.y + 0.6)) < 1.0 && state === 'play') {
           e.got = true;
           if (e.t === 'coin') { g.coins++; SFX.coin(); burst(e.x, e.y, e.z, '#ffd84a', 6, 3); }
-          else { p.shield = true; SFX.shield(); toast('Tarcza!', 800); burst(e.x, e.y, e.z, '#7fd3ff', 14, 3); }
+          else if (e.t === 'shield') { p.shield = true; SFX.shield(); toast('Tarcza!', 800); burst(e.x, e.y, e.z, '#7fd3ff', 14, 3); }
+          else { startBoost(); burst(e.x, e.y, e.z, '#ffb347', 20, 4); }
         }
+      } else if (e.t === 'obs' && e.fly) {
+        e.vy -= 14 * dt; e.y += e.vy * dt; e.x += e.vx * dt; e.rot += e.spin * dt; e.z += 5 * dt;
       } else if (e.t === 'duck') {
         e.ph += dt * 10;
         if (!e.fly) {
@@ -447,18 +490,18 @@
         }
       }
       // collisions with the player (crossing the player's plane this frame)
-      if (state === 'play' && !e.done && (e.t === 'obs' || e.t === 'duck' || (e.t === 'boy' && e.st === 'run')) && e.z <= 0.35 && e.pz >= -0.35) {
+      if (state === 'play' && !e.done && ((e.t === 'obs' && !e.fly) || e.t === 'duck' || (e.t === 'boy' && e.st === 'run')) && e.z <= 0.35 && e.pz >= -0.35) {
         const dx = Math.abs(e.x - p.x);
         if (dx < 0.55) {
           let hit = true;
           if (e.jump && p.y > (e.y || 0) + e.h * 0.8) hit = false;
           if (e.t === 'duck' && e.fly && e.y > 0.6) hit = false;
-          if (hit) { e.done = true; hurt(e.t); }
+          if (hit) { e.done = true; if (p.boost > 0) smash(e); else hurt(e.t); }
         }
       }
       if (e.z < -0.35) e.done = true;
     }
-    g.ents = g.ents.filter(e => e.z > -3 && !e.got && !(e.t === 'duck' && e.y > 6));
+    g.ents = g.ents.filter(e => e.z > -3 && !e.got && !(e.t === 'duck' && e.y > 6) && !(e.t === 'obs' && e.fly && e.y < -0.3));
 
     // spit projectiles
     for (const s of g.spits) {
@@ -690,9 +733,20 @@
         break;
       }
       case 'obs':
-        shadow(e.x, e.z, 0.45);
-        sprite(IMG[e.img], e.x, 0, e.z, e.h);
+        if (!e.fly) shadow(e.x, e.z, 0.45);
+        sprite(IMG[e.img], e.x, e.y || 0, e.z, e.h, { rot: e.rot || 0 });
         break;
+      case 'boost': {
+        const q = P(e.x, e.y + 0.2, e.z), r = q.s * (0.75 + Math.sin(g.t * 8) * 0.08);
+        ctx.globalAlpha = 0.35 * fogA(e.z);
+        const gl = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+        gl.addColorStop(0, 'rgba(255,220,90,1)'); gl.addColorStop(1, 'rgba(255,140,30,0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 7); ctx.fill();
+        ctx.globalAlpha = 1;
+        shadow(e.x, e.z, 0.22, 0.2);
+        sprite(IMG.boost, e.x, e.y - 0.2 + Math.sin(g.t * 5) * 0.1, e.z, e.h, { rot: Math.sin(g.t * 3) * 0.15 });
+        break;
+      }
       case 'coin': {
         const fr = ['coin1', 'coin2', 'coin3', 'coin2'][Math.floor(g.t * 10 + e.z) & 3];
         shadow(e.x, e.z, 0.15, 0.18);
@@ -744,7 +798,8 @@
     const sq = p.spitT > 0 ? 1 - Math.sin(p.spitT / 0.25 * Math.PI) * 0.06 : 1;
     const bob = state === 'play' && p.y === 0 ? Math.sin(G.t * 14) * 0.015 : state === 'menu' ? Math.sin(G.t * 2.2) * 0.02 : 0;
     const rot = state === 'crash' ? p.rot : (state === 'menu' || state === 'intro') ? 0 : (p.x - p.lane) * -0.22 + p.tilt * 0.02;
-    sprite(img, p.x, p.y + bob, pz, 2.0, { rot, sy: sq, sx: 2 - sq, flip: p.flip });
+    if (p.boost > 0 && state !== 'crash' && IMG.girl_side) drawWheelie(p);
+    else sprite(img, p.x, p.y + bob, pz, 2.0, { rot, sy: sq, sx: 2 - sq, flip: p.flip });
     if (p.shield) {
       const q = P(p.x, p.y + 1.0, 0);
       ctx.save();
@@ -754,6 +809,24 @@
       ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.s * 0.62, q.s * 1.12, 0, 0, 7); ctx.fill();
       ctx.restore();
     }
+  }
+
+  // one-wheel ride: side sprite tilted back around the rear wheel, with a fiery glow
+  function drawWheelie(p) {
+    const img = IMG.girl_side, q = P(p.x, p.y, 0);
+    const ph = 2.0 * q.s, pw = ph * img.width / img.height;
+    const tIn = Math.min(1, (BOOST_TIME - p.boost) / 0.25), tOut = Math.min(1, p.boost / 0.3);
+    const ang = -0.42 * Math.min(tIn, tOut) + Math.sin(G.t * 11) * 0.035;
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    const gl = ctx.createRadialGradient(q.x, q.y - ph * 0.45, ph * 0.1, q.x, q.y - ph * 0.45, ph * 0.75);
+    gl.addColorStop(0, 'rgba(255,200,80,0.9)'); gl.addColorStop(1, 'rgba(255,120,20,0)');
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(q.x, q.y - ph * 0.45, ph * 0.75, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.translate(q.x - pw * 0.32, q.y);
+    ctx.rotate(ang);
+    ctx.drawImage(img, -pw * 0.18, -ph, pw, ph);
+    ctx.restore();
   }
 
   function drawSpits() {
@@ -808,6 +881,20 @@
     drawSpits();
     drawParts();
 
+    // speed lines while boosting
+    if (g.player.boost > 0) {
+      const c = P(0, 0, FAR), a = Math.min(1, g.player.boost / 0.4);
+      ctx.strokeStyle = `rgba(255,255,255,${0.55 * a})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2 + ((g.t * 7 + i * 13.7) % 1) * 0.3;
+        const r0 = H * (0.25 + ((g.t * 3 + i * 0.37) % 1) * 0.35), r1 = r0 + H * 0.12;
+        ctx.moveTo(c.x + Math.cos(ang) * r0, c.y + Math.sin(ang) * r0);
+        ctx.lineTo(c.x + Math.cos(ang) * r1, c.y + Math.sin(ang) * r1);
+      }
+      ctx.stroke();
+    }
     // speed vignette
     if (state === 'play' && g.speed > 20) {
       ctx.globalAlpha = clamp((g.speed - 20) / 40, 0, 0.25);
@@ -833,6 +920,9 @@
       ui.shield.classList.toggle('hidden', !G.player.shield);
     }
     ui.cd.style.height = (G.spitCd / SPIT_CD * 100).toFixed(0) + '%';
+    const b = G.player.boost > 0;
+    ui.boost.classList.toggle('hidden', !b);
+    if (b) ui.boostFill.style.width = (G.player.boost / BOOST_TIME * 100).toFixed(1) + '%';
   }
   let toastTimer = 0;
   function toast(msg, ms) {

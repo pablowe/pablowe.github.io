@@ -97,3 +97,10 @@ button.ghost { font: inherit; font-size: 18px; color: #fff; background: none; bo
 .menu-top, .menu-bottom { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #menu h1 { font-size: 46px; line-height: 1.02; letter-spacing: 1px; }
 #menu h1 .h1-small { font-size: 32px; letter-spacing: 2px; }
+#boostBar {
+  position: absolute; left: 50%; transform: translateX(-50%); top: calc(96px + env(safe-area-inset-top));
+  width: 52%; height: 22px; border-radius: 11px; border: 2px solid #fff; background: rgba(60,20,0,.6); overflow: hidden;
+  box-shadow: 0 0 14px rgba(255,160,40,.8);
+}
+#boostBar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #ffd84a, #ff7a1f); }
+#boostBar span { position: relative; z-index: 2; display: block; text-align: center; font-weight: 900; font-size: 13px; line-height: 18px; color: #fff; text-shadow: 0 1px 2px #000; letter-spacing: 2px; }
