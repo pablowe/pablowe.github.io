@@ -3,7 +3,7 @@
   'use strict';
 
   // ---------- assets ----------
-  const NAMES = ['girl_back', 'girl_front', 'girl_lean', 'broccoli', 'broccoli_hit',
+  const NAMES = ['girl_back', 'girl_front', 'girl_lean', 'boy_front', 'boy_hit', 'boy_run',
     'duck1', 'duck1_r', 'duck_fly', 'duck_fly_r', 'duck_flap1', 'duck_flap1_r',
     'coin1', 'coin2', 'coin3', 'shield', 'shield_glow', 'spit', 'splat',
     'cone', 'barrier', 'barrier_small', 'crate', 'barrel', 'trash', 'block', 'bench',
@@ -204,7 +204,7 @@
   function spawnBoy() {
     const g = G;
     const lane = Math.random() < 0.6 ? g.player.lane : pick([-1, 0, 1]);
-    g.ents.push({ t: 'boy', st: 'run', x: lane, tx: lane, z: FAR - 4, pz: FAR - 4, h: 1.95, run: rnd(3, 5), ph: 0, think: 1, y: 0, vy: 0, rot: 0, done: false });
+    g.ents.push({ t: 'boy', st: 'run', x: lane, tx: lane, z: FAR - 4, pz: FAR - 4, h: 2.15, run: rnd(3, 5), ph: 0, think: 1, y: 0, vy: 0, rot: 0, done: false });
     SFX.whoosh();
     toast('Uwaga! Brokuł! 🥦', 1100);
   }
@@ -579,7 +579,7 @@
         shadow(e.x, e.z, 0.4);
         if (e.st === 'run') {
           const step = Math.sin(e.ph);
-          sprite(IMG.broccoli, e.x, Math.abs(step) * 0.08, e.z, e.h, { flip: step > 0, rot: step * 0.05 });
+          sprite(IMG.boy_front, e.x, Math.abs(step) * 0.08, e.z, e.h, { flip: step > 0, rot: step * 0.05 });
           if (e.z > 6) {
             const q = P(e.x, e.h + 0.45, e.z), r = Math.max(5, q.s * 0.2);
             ctx.globalAlpha = fogA(e.z);
@@ -590,8 +590,8 @@
             ctx.globalAlpha = 1;
           }
         } else {
-          const img = IMG.broccoli_hit;
-          sprite(img, e.x, e.y, e.z, 1.35, {});
+          const img = IMG.boy_hit;
+          sprite(img, e.x, e.y, e.z, 1.25, {});
         }
         break;
       }
