@@ -68,19 +68,40 @@
       decodeHatfu();
     } catch (e) { AC = null; }
   }
-  // recorded "ha-tfu" spit sample (BudgetPixel, CC BY 4.0)
+  // recorded spit sample; silence before/after is trimmed after decoding
   let hatfuRaw = null, hatfuBuf = null, hatfuSrc = null;
-  fetch('assets/hatfu.wav').then(r => r.arrayBuffer()).then(b => { hatfuRaw = b; decodeHatfu(); }).catch(() => { });
+  fetch('assets/spit.mp3').then(r => r.arrayBuffer()).then(b => { hatfuRaw = b; decodeHatfu(); }).catch(() => { });
   function decodeHatfu() {
     if (!AC || !hatfuRaw || hatfuBuf) return;
     const raw = hatfuRaw; hatfuRaw = null;
-    AC.decodeAudioData(raw, buf => { hatfuBuf = buf; }, () => { });
+    AC.decodeAudioData(raw, buf => { hatfuBuf = trimSilence(buf); }, () => { });
+  }
+  function trimSilence(buf) {
+    const sr = buf.sampleRate, n = buf.length, chs = [];
+    for (let c = 0; c < buf.numberOfChannels; c++) chs.push(buf.getChannelData(c));
+    let peak = 0;
+    for (const d of chs) for (let i = 0; i < n; i++) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
+    const thr = peak * 0.015, loud = i => chs.some(d => Math.abs(d[i]) > thr);
+    let a = 0, b = n - 1;
+    while (a < n && !loud(a)) a++;
+    while (b > a && !loud(b)) b--;
+    a = Math.max(0, a - Math.round(sr * 0.008));
+    b = Math.min(n - 1, b + Math.round(sr * 0.04));
+    const len = b - a + 1, fade = Math.min(len, Math.round(sr * 0.03));
+    const out = AC.createBuffer(chs.length, len, sr);
+    chs.forEach((d, c) => {
+      const o = out.getChannelData(c);
+      for (let i = 0; i < len; i++) o[i] = d[a + i];
+      for (let i = 0; i < fade; i++) o[len - 1 - i] *= i / fade;
+    });
+    window.__spitTrim = { from: +(a / sr).toFixed(3), to: +(b / sr).toFixed(3), orig: +(n / sr).toFixed(3) };
+    return out;
   }
   function playHatfu() {
     if (!AC || muted || !hatfuBuf) return false;
     try { if (hatfuSrc) hatfuSrc.stop(); } catch (e) { }
     const s = AC.createBufferSource(), g = AC.createGain();
-    s.buffer = hatfuBuf; g.gain.value = 1.6;
+    s.buffer = hatfuBuf; g.gain.value = 1.4;
     s.connect(g); g.connect(master); s.start();
     hatfuSrc = s;
     return true;
