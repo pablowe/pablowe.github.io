@@ -46,16 +46,19 @@
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    HOR = H * 0.30;
+    HOR = H * 0.34;
     K0 = Math.min(W * 0.28, H * 0.14);
     F = K0 * CAMB;
     CAMH = (H * 0.80 - HOR) / K0;
   }
   window.addEventListener('resize', resize);
 
+  // the road keeps climbing ahead of the player: a slope that gets a bit steeper further away
+  const SLOPE = 0.06, CURVE = 0.0017;
+  function hill(z) { return z > 0 ? z * (SLOPE + CURVE * z) : z * SLOPE; }
   function P(x, y, z) {
     const s = F / (z + CAMB);
-    return { x: W / 2 + (x - camX) * s, y: HOR + (CAMH - y) * s, s };
+    return { x: W / 2 + (x - camX) * s, y: HOR + (CAMH - y - hill(z)) * s, s };
   }
 
   // ---------- audio ----------
@@ -437,23 +440,37 @@
   }
 
   // ---------- render ----------
+  // ground strip between x0..x1 from za to zb, subdivided so it follows the hill curve
+  function zSteps(za, zb) {
+    const n = Math.max(1, Math.ceil((zb - za) / 2.5)), out = [];
+    for (let i = 0; i <= n; i++) out.push(za + (zb - za) * i / n);
+    return out;
+  }
   function quad(x0, x1, za, zb, y = 0) {
-    const a = P(x0, y, za), b = P(x1, y, za), c = P(x1, y, zb), d = P(x0, y, zb);
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath();
+    const zs = zSteps(za, zb);
+    ctx.beginPath();
+    zs.forEach((z, i) => { const p = P(x0, y, z); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+    for (let i = zs.length - 1; i >= 0; i--) { const p = P(x1, y, zs[i]); ctx.lineTo(p.x, p.y); }
+    ctx.closePath();
+  }
+  function line3(x, y, za, zb) {
+    zSteps(za, zb).forEach((z, i) => { const p = P(x, y, z); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
   }
 
   let skyGrad = null, skyFor = 0;
   function drawBackground() {
-    if (!skyGrad || skyFor !== H) {
-      skyGrad = ctx.createLinearGradient(0, 0, 0, HOR + 20);
-      skyGrad.addColorStop(0, '#9fd2f2'); skyGrad.addColorStop(1, '#e9f5f0');
-      skyFor = H;
+    // the visible horizon is the top of the hill the road climbs to
+    const TOP = P(0, 0, FAR).y;
+    if (!skyGrad || skyFor !== TOP) {
+      skyGrad = ctx.createLinearGradient(0, 0, 0, TOP + 20);
+      skyGrad.addColorStop(0, '#8fc8ee'); skyGrad.addColorStop(1, '#eef7f1');
+      skyFor = TOP;
     }
-    ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, HOR + 2);
+    ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, TOP + 2);
     // grass
-    const gg = ctx.createLinearGradient(0, HOR, 0, H);
+    const gg = ctx.createLinearGradient(0, TOP, 0, H);
     gg.addColorStop(0, '#9dbb86'); gg.addColorStop(0.25, '#5f8f45'); gg.addColorStop(1, '#3f6e2e');
-    ctx.fillStyle = gg; ctx.fillRect(0, HOR, W, H - HOR);
+    ctx.fillStyle = gg; ctx.fillRect(0, TOP, W, H - TOP);
     // far tree wall
     const t = IMG.tree;
     if (t) {
@@ -461,7 +478,7 @@
       ctx.globalAlpha = 0.55;
       const off = (-camX * 6) % tw;
       for (let x = -tw + off; x < W + tw; x += tw * 0.55) {
-        ctx.drawImage(t, x, HOR - th * 0.9, tw, th);
+        ctx.drawImage(t, x, TOP - th * 0.9, tw, th);
       }
       ctx.globalAlpha = 1;
     }
@@ -491,8 +508,7 @@
       let a = P(-2.75, 0, z), b = P(-1.62, 0, z); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
       a = P(1.62, 0, z); b = P(2.75, 0, z); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
     }
-    let a = P(-2.18, 0, Z0), b = P(-2.18, 0, Z1); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-    a = P(2.18, 0, Z0); b = P(2.18, 0, Z1); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    line3(-2.18, 0, Z0, Z1); line3(2.18, 0, Z0, Z1);
     ctx.stroke();
 
     // road edge lines
@@ -515,9 +531,10 @@
       ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.stroke();
     }
     // horizon haze
-    const hz = ctx.createLinearGradient(0, HOR - 4, 0, HOR + H * 0.08);
+    const TOP = P(0, 0, FAR).y;
+    const hz = ctx.createLinearGradient(0, TOP - 4, 0, TOP + H * 0.06);
     hz.addColorStop(0, 'rgba(225,238,232,0.95)'); hz.addColorStop(1, 'rgba(225,238,232,0)');
-    ctx.fillStyle = hz; ctx.fillRect(0, HOR - 4, W, H * 0.08 + 4);
+    ctx.fillStyle = hz; ctx.fillRect(0, TOP - 4, W, H * 0.06 + 4);
   }
 
   function drawFence(side) {
@@ -534,8 +551,7 @@
     ctx.lineWidth = 2.5;
     for (const y of [0.95, 0.25]) {
       ctx.beginPath();
-      const a = P(x, y, -2.4), b = P(x, y, FAR - 4);
-      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      line3(x, y, -2.4, FAR - 4); ctx.stroke();
     }
     // posts
     ctx.fillStyle = '#232a3c';
