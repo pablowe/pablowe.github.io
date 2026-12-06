@@ -3,7 +3,7 @@
   'use strict';
 
   // ---------- assets ----------
-  const NAMES = ['boost', 'girl_back', 'girl_front', 'girl_side', 'girl_push', 'clinic', 'boy_front', 'boy_hit', 'boy_run',
+  const NAMES = ['boost', 'girl_wheelie', 'girl_back', 'girl_front', 'girl_side', 'girl_push', 'clinic', 'boy_front', 'boy_hit', 'boy_run',
     'duck1', 'duck1_r', 'duck_fly', 'duck_fly_r', 'duck_flap1', 'duck_flap1_r',
     'coin1', 'coin2', 'coin3', 'shield', 'shield_glow', 'spit', 'splat',
     'cone', 'barrier', 'barrier_small', 'crate', 'barrel', 'trash', 'block', 'bench',
@@ -811,34 +811,24 @@
     }
   }
 
-  // one-wheel ride seen from behind: she leans back (top of the sprite comes toward the camera)
-  // and sways left/right balancing on the rear wheel
-  function drawWheelie(p, img) {
+  // one-wheel ride: dedicated wheelie sprite, rear wheel on the ground, swaying to keep balance
+  function drawWheelie(p, img0) {
+    const img = IMG.girl_wheelie || img0;
     const q = P(p.x, p.y, 0);
-    const ph = 2.0 * q.s, pw = ph * img.width / img.height;
-    const tIn = Math.min(1, (BOOST_TIME - p.boost) / 0.3), tOut = Math.min(1, p.boost / 0.35);
-    const k = Math.min(tIn, tOut);
-    const lean = 0.2 * k;                       // how far the top widens (leaning back)
-    const stretch = 1 + 0.07 * k;               // taller as she leans back toward the camera
-    const sway = (Math.sin(G.t * 5.5) * 0.07 + Math.sin(G.t * 13) * 0.02) * k;
+    const ph = 2.35 * q.s, pw = ph * img.width / img.height;
+    const tIn = Math.min(1, (BOOST_TIME - p.boost) / 0.3);
+    const pop = tIn < 1 ? Math.sin(tIn * Math.PI) * 0.18 * q.s : 0;   // little hop when popping the wheelie
+    const sway = Math.sin(G.t * 5.5) * 0.05 + Math.sin(G.t * 13) * 0.015;
     ctx.save();
     ctx.globalAlpha = 0.45;
     const gy = q.y - ph * 0.45;
-    const gl = ctx.createRadialGradient(q.x, gy, ph * 0.1, q.x, gy, ph * 0.75);
+    const gl = ctx.createRadialGradient(q.x, gy, ph * 0.1, q.x, gy, ph * 0.7);
     gl.addColorStop(0, 'rgba(255,200,80,0.9)'); gl.addColorStop(1, 'rgba(255,120,20,0)');
-    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(q.x, gy, ph * 0.75, 0, 7); ctx.fill();
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(q.x, gy, ph * 0.7, 0, 7); ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.translate(q.x, q.y);
+    ctx.translate(q.x, q.y - pop);
     ctx.rotate(sway);
-    // draw in horizontal strips, wider toward the top
-    const N = 28, ih = img.height, dh = ph * stretch;
-    for (let i = 0; i < N; i++) {
-      const sy0 = ih * i / N, sh = ih / N + 1;
-      const f = 1 - i / N;                       // 1 at the top, 0 at the wheel
-      const w = pw * (1 + lean * f);
-      const y = -dh + dh * i / N;
-      ctx.drawImage(img, 0, sy0, img.width, sh, -w / 2, y, w, dh / N + 1);
-    }
+    ctx.drawImage(img, -pw * 0.589, -ph, pw, ph);
     ctx.restore();
   }
 
