@@ -280,6 +280,11 @@ function delMatch(id){
 }
 
 /* --- cup --- */
+let cupFormat = 'double';
+if (db.cup && !db.cup.v) { // migrate old single-elimination cup
+  const res = {}; for (const k in db.cup.res) res['W' + k] = db.cup.res[k];
+  db.cup = { ...db.cup, v: 2, format: 'single', res }; persist();
+}
 function shuffle(a){ a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function roundName(r, total){
   const left = total - r;
@@ -289,80 +294,143 @@ function drawCup(){
   const ps = [...document.querySelectorAll('#cupPick input:checked')].map(c => c.value);
   if (ps.length < 2) return toast('Wybierz co najmniej 2 graczy');
   let size = 2; while (size < ps.length) size *= 2;
-  const byes = size - ps.length, sh = shuffle(ps), r0 = [];
-  for (let i = 0; i < byes; i++) r0.push([sh[i], null]);           // wolny los
-  for (let i = byes; i < sh.length; i += 2) r0.push([sh[i], sh[i + 1]]);
-  db.cup = { players: ps, r0: shuffle(r0), res: {}, t: Date.now() };
+  const byes = size - ps.length, sh = shuffle(ps), byeM = [], realM = [];
+  for (let i = 0; i < byes; i++) byeM.push([sh[i], null]);           // wolny los
+  for (let i = byes; i < sh.length; i += 2) realM.push([sh[i], sh[i + 1]]);
+  // spread byes so two byes don't meet in the losers' bracket when avoidable
+  const slots = [];
+  while (byeM.length || realM.length) {
+    slots.push(byeM.length ? byeM.pop() : realM.pop());
+    slots.push(realM.length ? realM.pop() : byeM.pop());
+  }
+  const pairs = []; for (let i = 0; i < slots.length; i += 2) pairs.push([slots[i], slots[i + 1]]);
+  const r0 = shuffle(pairs).flat().filter(Boolean);
+  const format = cupFormat === 'double' && ps.length >= 3 ? 'double' : 'single';
+  db.cup = { v: 2, format, players: ps, r0, res: {}, t: Date.now() };
   persist(); render(); toast('Wylosowano 🎲');
 }
-// Rounds derived from first-round draw + saved results. null = wolny los, undefined = jeszcze nieznany
-function cupRounds(){
-  const c = db.cup, R = [];
-  let cur = c.r0.map(m => [...m]), r = 0;
-  while (true) {
-    const ms = cur.map((m, i) => {
-      const k = r + '-' + i, res = c.res[k];
-      let w;
-      if (m[0] != null && m[1] === null) w = m[0];
-      else if (m[0] === null && m[1] != null) w = m[1];
-      else if (res && m[0] != null && m[1] != null) w = (res.aS > res.bS || (res.aS === res.bS && res.pen === 'a')) ? m[0] : m[1];
-      return { k, r, i, a: m[0], b: m[1], res, w };
-    });
-    R.push(ms);
-    if (ms.length <= 1) break;
-    cur = [];
-    for (let i = 0; i < ms.length; i += 2) cur.push([ms[i].w, ms[i + 1].w]);
-    r++;
+// Match graph. Sources: {t:'s',v:player|null} seed, {t:'w'|'l',v:matchId} winner/loser of a match
+function cupGraph(c){
+  const S = c.r0.length * 2, k = Math.round(Math.log2(S)), M = {}, order = [], dbl = c.format === 'double';
+  const add = (id, a, b, sec, label) => { M[id] = { id, a, b, sec, label }; order.push(id); };
+  for (let r = 0; r < k; r++) {
+    const n = S >> (r + 1);
+    for (let i = 0; i < n; i++) add(`W${r}-${i}`,
+      r ? { t: 'w', v: `W${r - 1}-${2 * i}` } : { t: 's', v: c.r0[i][0] },
+      r ? { t: 'w', v: `W${r - 1}-${2 * i + 1}` } : { t: 's', v: c.r0[i][1] },
+      dbl ? 'Drabinka wygranych' : '',
+      dbl ? (r === k - 1 ? 'Finał wygranych' : 'Runda ' + (r + 1)) : roundName(r, k));
   }
-  return R;
+  if (dbl) {
+    const LR = 2 * (k - 1); let prev = 0;
+    for (let j = 0; j < LR; j++) {
+      const lab = j === LR - 1 ? 'Finał przegranych' : 'Runda ' + (j + 1), sec = 'Drabinka przegranych';
+      let n;
+      if (j === 0) {
+        n = S / 4;
+        for (let i = 0; i < n; i++) add(`L0-${i}`, { t: 'l', v: `W0-${2 * i}` }, { t: 'l', v: `W0-${2 * i + 1}` }, sec, lab);
+      } else if (j % 2 === 1) { // losers dropping from winners' round r
+        const r = (j + 1) / 2; n = S >> (r + 1);
+        for (let i = 0; i < n; i++) add(`L${j}-${i}`, { t: 'w', v: `L${j - 1}-${i}` }, { t: 'l', v: `W${r}-${r % 2 ? n - 1 - i : i}` }, sec, lab);
+      } else {
+        n = prev / 2;
+        for (let i = 0; i < n; i++) add(`L${j}-${i}`, { t: 'w', v: `L${j - 1}-${2 * i}` }, { t: 'w', v: `L${j - 1}-${2 * i + 1}` }, sec, lab);
+      }
+      prev = n;
+    }
+    add('GF', { t: 'w', v: `W${k - 1}-0` }, { t: 'w', v: `L${LR - 1}-0` }, 'Wielki finał', 'Wielki finał');
+    add('GF2', { t: 'w', v: 'GF' }, { t: 'l', v: 'GF' }, 'Wielki finał', 'Rewanż (zwycięzca drabinki przegranych wygrał 1. mecz)');
+  }
+  return { M, order, k };
 }
-function saveCup(k){
-  const [r, i] = k.split('-').map(Number), m = cupRounds()[r][i];
-  const g = s => document.getElementById('c' + s + k);
+// state: wait (unknown player), bye (auto-advance), play, done
+function cupResolve(){
+  const c = db.cup, { M, order, k } = cupGraph(c), R = {};
+  const val = s => s.t === 's' ? s.v : (s.t === 'w' ? R[s.v].w : R[s.v].l);
+  for (const id of order) {
+    const g = M[id], a = val(g.a), b = val(g.b), res = c.res[id];
+    let w, l, state;
+    if (a === undefined || b === undefined) state = 'wait';
+    else if (a === null || b === null) { w = a ?? b; l = null; state = 'bye'; }
+    else if (res && (res.a === undefined || (res.a === a && res.b === b))) {
+      res.a = a; res.b = b;
+      const aw = res.aS > res.bS || (res.aS === res.bS && res.pen === 'a');
+      w = aw ? a : b; l = aw ? b : a; state = 'done';
+    } else state = 'play';
+    R[id] = { ...g, a, b, w, l, state, res: state === 'done' ? res : null };
+  }
+  let champ;
+  if (c.format === 'single') champ = R[`W${k - 1}-0`].w;
+  else {
+    const gf = R.GF;
+    R.GF2.hidden = !(gf.state === 'done' && gf.w === gf.b);
+    if (gf.state === 'done') champ = gf.w === gf.a ? gf.w : R.GF2.w;
+  }
+  return { R, order, champ };
+}
+function pruneCup(){
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const { R } = cupResolve();
+    for (const id in db.cup.res) {
+      if (!R[id] || R[id].state !== 'done' || R[id].hidden) {
+        const mid = db.cup.res[id].id;
+        db.matches = db.matches.filter(x => x.id !== mid);
+        delete db.cup.res[id]; changed = true;
+      }
+    }
+  }
+}
+function saveCup(id){
+  const { R } = cupResolve(), m = R[id];
+  if (!m || m.state !== 'play') return;
+  const g = s => document.getElementById('c' + s + id);
   const aS = parseInt(g('aS').value, 10), bS = parseInt(g('bS').value, 10);
   if (isNaN(aS) || isNaN(bS) || aS < 0 || bS < 0) return toast('Wpisz poprawny wynik');
   let pen = null;
   if (aS === bS) { pen = g('pen').value; if (!pen) return toast('Remis — wybierz, kto wygrał karne'); }
-  const aT = g('aT').value.trim(), bT = g('bT').value.trim(), id = Date.now();
-  db.matches.push({ id, t: id, mode: '1v1', cup: true, round: roundName(r, cupRounds().length), a: [m.a], b: [m.b], aT, bT, aS, bS, pen });
-  db.cup.res[k] = { aS, bS, aT, bT, pen, id };
+  const aT = g('aT').value.trim(), bT = g('bT').value.trim(), mid = Date.now();
+  const round = m.sec && m.sec !== m.label ? m.sec.replace('Drabinka ', '') + ': ' + m.label : m.label;
+  db.matches.push({ id: mid, t: mid, mode: '1v1', cup: true, round, a: [m.a], b: [m.b], aT, bT, aS, bS, pen });
+  db.cup.res[id] = { aS, bS, aT, bT, pen, id: mid, a: m.a, b: m.b };
   persist(); render(); toast('Zapisano ✅');
 }
-function clearCupRes(k){
-  const res = db.cup && db.cup.res[k];
+function clearCupRes(id){
+  const res = db.cup && db.cup.res[id];
   if (!res) return;
-  delete db.cup.res[k];
+  delete db.cup.res[id];
   db.matches = db.matches.filter(x => x.id !== res.id);
-  const [r, i] = k.split('-').map(Number);
-  clearCupRes((r + 1) + '-' + Math.floor(i / 2));
+  pruneCup();
 }
-function undoCup(k){
+function undoCup(id){
   if (!confirm('Cofnąć ten wynik? Kolejne mecze, które od niego zależą, też zostaną cofnięte.')) return;
-  clearCupRes(k); persist(); render();
+  clearCupRes(id); persist(); render();
 }
 function newCup(){
   if (!confirm('Zacząć nowy puchar? Rozegrane mecze zostaną w historii i tabeli.')) return;
   db.cup = null; persist(); render();
 }
-function cupMatchHTML(m, last){
-  const n = x => x === undefined ? '<span class="mut">?</span>' : esc(x);
-  if (m.b === null || m.a === null) {
-    return `<div class="cm"><div class="cmrow"><span class="nm">${esc(m.a ?? m.b)}</span><span class="mut">wolny los ➡️</span></div></div>`;
+function cupMatchHTML(m){
+  const n = x => x === undefined ? '<span class="mut">?</span>' : x === null ? '<span class="mut">wolny los</span>' : esc(x);
+  if (m.state === 'bye') {
+    if (m.w === null) return '';
+    return `<div class="cm"><div class="cmrow"><span class="nm">${esc(m.w)}</span><span class="mut">wolny los ➡️</span></div></div>`;
   }
-  if (m.a === undefined || m.b === undefined) {
+  if (m.state === 'wait') {
     return `<div class="cm"><div class="cmrow"><span class="nm r">${n(m.a)}</span><span class="mut">vs</span><span class="nm">${n(m.b)}</span></div></div>`;
   }
-  if (m.res) {
+  if (m.state === 'done') {
     const s = m.res, aw = m.w === m.a;
-    const pen = s.pen ? `<div class="mut" style="text-align:center;font-size:.8rem">karne wygrał ${esc(aw ? m.a : m.b)}</div>` : '';
+    const pen = s.pen ? `<div class="mut" style="text-align:center;font-size:.8rem">karne wygrał ${esc(m.w)}</div>` : '';
     return `<div class="cm"><div class="cmrow">
       <span class="nm r ${aw ? '' : 'mut'}">${aw ? '✅ ' : ''}${esc(m.a)}<small style="display:block;font-weight:400" class="mut">${esc(s.aT) || '—'}</small></span>
-      <span class="res" style="font-weight:800;font-size:1.2rem">${s.aS} : ${s.bS}</span>
+      <span style="font-weight:800;font-size:1.2rem">${s.aS} : ${s.bS}</span>
       <span class="nm ${aw ? 'mut' : ''}">${esc(m.b)}${aw ? '' : ' ✅'}<small style="display:block;font-weight:400" class="mut">${esc(s.bT) || '—'}</small></span>
-      <button class="x" onclick="undoCup('${m.k}')" title="Cofnij">↩︎</button>
+      <button class="x" onclick="undoCup('${m.id}')" title="Cofnij">↩︎</button>
     </div>${pen}</div>`;
   }
-  const id = s => 'c' + s + m.k;
+  const id = s => 'c' + s + m.id;
   return `<div class="cm play">
     <div class="cmrow"><span class="nm r">${esc(m.a)}</span>
       <input type="number" min="0" inputmode="numeric" value="0" id="${id('aS')}"><b>:</b>
@@ -370,12 +438,11 @@ function cupMatchHTML(m, last){
       <span class="nm">${esc(m.b)}</span></div>
     <div class="cmrow"><input id="${id('aT')}" list="clubs" placeholder="Drużyna ${esc(m.a)}"><input id="${id('bT')}" list="clubs" placeholder="Drużyna ${esc(m.b)}"></div>
     <div class="cmrow"><select id="${id('pen')}"><option value="">Przy remisie: karne wygrał…</option><option value="a">${esc(m.a)}</option><option value="b">${esc(m.b)}</option></select>
-      <button class="btn" onclick="saveCup('${m.k}')">Zapisz</button></div>
+      <button class="btn" onclick="saveCup('${m.id}')">Zapisz</button></div>
   </div>`;
 }
 function renderCup(){
   const box = $('cupBox');
-  // keep in-progress inputs when re-rendering
   const kept = {};
   box.querySelectorAll('.cm.play input, .cm.play select').forEach(el => kept[el.id] = el.value);
   if (!db.cup) {
@@ -383,17 +450,48 @@ function renderCup(){
       <div class="row" style="margin-bottom:12px"><input id="cupNewP" placeholder="Dodaj gracza" maxlength="20"><button class="btn" id="cupAddP">Dodaj</button></div>
       <p class="mut" style="margin:0 0 8px;font-size:.85rem">Kto gra w pucharze?</p>
       <div class="chips" id="cupPick">${db.players.map(p => `<label class="pick"><input type="checkbox" value="${esc(p)}" checked>${esc(p)}</label>`).join('') || '<p class="mut">Dodaj graczy.</p>'}</div>
-      <button class="btn" style="width:100%;margin-top:14px" onclick="drawCup()">🎲 Losuj pary</button>
-      <p class="mut" style="font-size:.8rem;margin:10px 0 0">Mecze 1 na 1, przegrany odpada. Przy nieparzystej liczbie graczy ktoś dostaje wolny los. Remis = karne.</p></div>`;
+      <p class="mut" style="margin:14px 0 8px;font-size:.85rem">System</p>
+      <div class="seg" id="cupFmt">
+        <button data-f="double" class="${cupFormat === 'double' ? 'on' : ''}">Wygrani + przegrani</button>
+        <button data-f="single" class="${cupFormat === 'single' ? 'on' : ''}">Pojedyncza eliminacja</button>
+      </div>
+      <p class="mut" style="font-size:.8rem;margin:0">${cupFormat === 'double'
+        ? 'Podwójna eliminacja: przegrany spada do drabinki przegranych, odpada dopiero po 2. porażce. W wielkim finale zwycięzca drabinki wygranych gra ze zwycięzcą drabinki przegranych (jeśli przegra, jest rewanż).'
+        : 'Przegrany od razu odpada.'} Przy liczbie graczy innej niż 4, 8, 16 ktoś dostaje wolny los. Remis = karne.</p>
+      <button class="btn" style="width:100%;margin-top:14px" onclick="drawCup()">🎲 Losuj pary</button></div>`;
     $('cupAddP').onclick = () => addPlayer('cupNewP');
     $('cupNewP').onkeydown = e => { if (e.key === 'Enter') addPlayer('cupNewP'); };
+    box.querySelectorAll('#cupFmt button').forEach(b => b.onclick = () => {
+      const off = [...box.querySelectorAll('#cupPick input:not(:checked)')].map(c => c.value);
+      cupFormat = b.dataset.f; renderCup();
+      box.querySelectorAll('#cupPick input').forEach(c => { if (off.includes(c.value)) c.checked = false; });
+    });
     return;
   }
-  const R = cupRounds(), fin = R[R.length - 1][0];
+  const { R, order, champ } = cupResolve();
+  const groups = [];
+  for (const id of order) {
+    const m = R[id]; if (m.hidden) continue;
+    const html = cupMatchHTML(m); if (!html) continue;
+    let g = groups.find(x => x.sec === m.sec && x.label === m.label);
+    if (!g) groups.push(g = { sec: m.sec, label: m.label, items: [] });
+    g.items.push(html);
+  }
+  const playable = order.filter(id => R[id].state === 'play' && !R[id].hidden).length;
   let h = '';
-  if (fin && fin.w != null) h += `<div class="champ">🏆 Zwycięzca pucharu<b>${esc(fin.w)}</b></div>`;
-  h += '<div class="card">' + R.map((ms, r) => `<div class="round"><h3>${roundName(r, R.length)}</h3>${ms.map(m => cupMatchHTML(m)).join('')}</div>`).join('') +
-    `<button class="btn ghost" style="width:100%" onclick="newCup()">Nowy puchar</button></div>`;
+  if (champ != null) h += `<div class="champ">🏆 Zwycięzca pucharu<b>${esc(champ)}</b></div>`;
+  else h += `<p class="mut" style="text-align:center;margin:0 0 10px">Do zagrania teraz: <b style="color:var(--txt)">${playable}</b> ${playable === 1 ? 'mecz' : 'mecze'} (niebieska ramka)</p>`;
+  let lastSec = null, body = '';
+  groups.forEach(g => {
+    if (g.sec !== lastSec) {
+      if (lastSec !== null) body += '</div>';
+      body += `<div class="card">${g.sec ? `<h2>${g.sec === 'Drabinka przegranych' ? '💀 ' : g.sec === 'Wielki finał' ? '🏆 ' : '⭐ '}${esc(g.sec)}</h2>` : ''}`;
+      lastSec = g.sec;
+    }
+    body += `<div class="round">${g.label !== g.sec ? `<h3>${esc(g.label)}</h3>` : ''}${g.items.join('')}</div>`;
+  });
+  if (lastSec !== null) body += '</div>';
+  h += body + `<button class="btn ghost" style="width:100%;margin-bottom:14px" onclick="newCup()">Nowy puchar</button>`;
   box.innerHTML = h;
   Object.entries(kept).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
 }
