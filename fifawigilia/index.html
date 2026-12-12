@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIFA Wigilia ⚽🎄</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--txt:#e6edf3;--mut:#8b949e;--acc:#2ea043;--red:#da3633;--gold:#d4a72c;--blue:#388bfd}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  header{padding:18px 16px 8px;text-align:center}
+  h1{margin:0;font-size:1.6rem}
+  header p{margin:4px 0 0;color:var(--mut);font-size:.9rem}
+  nav{display:flex;gap:6px;justify-content:center;padding:10px;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+  nav button{background:var(--card);color:var(--txt);border:1px solid var(--line);padding:9px 14px;border-radius:999px;font-size:.95rem;cursor:pointer}
+  nav button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+  main{max-width:820px;margin:0 auto;padding:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  h2{margin:0 0 12px;font-size:1.15rem}
+  input,select{background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:1rem;width:100%}
+  button.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-size:1rem;font-weight:600;cursor:pointer}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+  button.danger{background:var(--red)}
+  button.x{background:none;border:0;color:var(--mut);font-size:1.1rem;cursor:pointer;padding:4px 8px}
+  button.x:hover{color:var(--red)}
+  .row{display:flex;gap:8px;align-items:center}
+  .seg{display:flex;background:#0d1117;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:14px}
+  .seg button{flex:1;background:none;border:0;color:var(--mut);padding:10px;font-size:1rem;cursor:pointer}
+  .seg button.on{background:var(--blue);color:#fff;font-weight:600}
+  .match{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start}
+  .side{display:flex;flex-direction:column;gap:8px}
+  .side label{font-size:.8rem;color:var(--mut)}
+  .score{display:flex;align-items:center;gap:6px;padding-top:22px}
+  .score input{width:58px;text-align:center;font-size:1.5rem;font-weight:700;padding:8px 4px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:#0d1117;border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 12px;display:flex;align-items:center;gap:4px}
+  table{width:100%;border-collapse:collapse;font-size:.95rem}
+  th,td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line)}
+  th{color:var(--mut);font-weight:500;font-size:.8rem}
+  td.n,th.n{text-align:left}
+  tr.p1 td{color:var(--gold);font-weight:700}
+  .tbl{overflow-x:auto}
+  .hist{display:flex;flex-direction:column;gap:8px}
+  .h{display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:center;background:#0d1117;border:1px solid var(--line);border-radius:10px;padding:10px}
+  .h .l{text-align:right}
+  .h .res{font-weight:800;font-size:1.2rem;padding:0 6px;white-space:nowrap}
+  .h small{display:block;color:var(--mut);font-size:.78rem}
+  .h .w{color:var(--acc);font-weight:700}
+  .tag{font-size:.7rem;background:var(--line);border-radius:6px;padding:2px 6px;color:var(--mut);margin-left:4px}
+  .mut{color:var(--mut)}
+  .hide{display:none}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--acc);color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;transition:.25s;pointer-events:none}
+  .toast.show{opacity:1}
+  @media(max-width:560px){.match{grid-template-columns:1fr}.score{padding-top:0;justify-content:center}.side.b{order:3}}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚽ FIFA Wigilia 🎄</h1>
+  <p>Tracker meczów — 1 na 1 i drużynowo 2 na 2</p>
+</header>
+<nav>
+  <button data-tab="mecz" class="on">➕ Mecz</button>
+  <button data-tab="tabela">🏆 Tabela</button>
+  <button data-tab="historia">📜 Historia</button>
+  <button data-tab="gracze">👥 Gracze</button>
+</nav>
+<main>
+  <!-- MECZ -->
+  <section id="mecz">
+    <div class="card">
+      <h2>Nowy mecz</h2>
+      <div class="seg" id="modeSeg">
+        <button data-mode="1v1" class="on">1 na 1</button>
+        <button data-mode="2v2">2 na 2 (drużynowo)</button>
+      </div>
+      <div id="noPlayers" class="mut hide">Najpierw dodaj graczy w zakładce 👥 Gracze.</div>
+      <div class="match" id="matchForm">
+        <div class="side a">
+          <label>Gracz</label><select id="a1"></select>
+          <select id="a2" class="p2"></select>
+          <label>Drużyna w FIFIE</label><input id="aT" list="clubs" placeholder="np. Real Madryt">
+        </div>
+        <div class="score">
+          <input id="aS" type="number" min="0" inputmode="numeric" value="0">
+          <b>:</b>
+          <input id="bS" type="number" min="0" inputmode="numeric" value="0">
+        </div>
+        <div class="side b">
+          <label>Gracz</label><select id="b1"></select>
+          <select id="b2" class="p2"></select>
+          <label>Drużyna w FIFIE</label><input id="bT" list="clubs" placeholder="np. Barcelona">
+        </div>
+      </div>
+      <div style="margin-top:14px"><button class="btn" id="save" style="width:100%">Zapisz wynik</button></div>
+    </div>
+    <div class="card">
+      <h2>Ostatnie mecze</h2>
+      <div class="hist" id="recent"></div>
+    </div>
+  </section>
+
+  <!-- TABELA -->
+  <section id="tabela" class="hide">
+    <div class="card">
+      <h2>Tabela graczy</h2>
+      <div class="seg" id="tblSeg">
+        <button data-f="all" class="on">Wszystkie</button>
+        <button data-f="1v1">1 na 1</button>
+        <button data-f="2v2">2 na 2</button>
+      </div>
+      <div class="tbl" id="tblPlayers"></div>
+      <p class="mut" style="font-size:.8rem;margin:10px 0 0">Pkt: wygrana 3, remis 1. Przy równej liczbie punktów decyduje bilans bramek.</p>
+    </div>
+    <div class="card">
+      <h2>Tabela par (2 na 2)</h2>
+      <div class="tbl" id="tblPairs"></div>
+    </div>
+    <div class="card">
+      <h2>Bilans bezpośredni (1 na 1)</h2>
+      <div class="row"><select id="h2hA"></select><b>vs</b><select id="h2hB"></select></div>
+      <div id="h2h" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- HISTORIA -->
+  <section id="historia" class="hide">
+    <div class="card">
+      <h2>Wszystkie mecze</h2>
+      <div class="hist" id="history"></div>
+    </div>
+  </section>
+
+  <!-- GRACZE -->
+  <section id="gracze" class="hide">
+    <div class="card">
+      <h2>Gracze</h2>
+      <div class="row" style="margin-bottom:12px">
+        <input id="newP" placeholder="Imię gracza" maxlength="20">
+        <button class="btn" id="addP">Dodaj</button>
+      </div>
+      <div class="chips" id="players"></div>
+    </div>
+    <div class="card">
+      <h2>Dane</h2>
+      <p class="mut" style="font-size:.85rem;margin-top:0">Wyniki zapisują się w tej przeglądarce. Żeby przenieść je na inne urządzenie — eksportuj i zaimportuj plik.</p>
+      <div class="row" style="flex-wrap:wrap">
+        <button class="btn ghost" id="exp">⬇️ Eksport</button>
+        <button class="btn ghost" id="impBtn">⬆️ Import</button>
+        <input type="file" id="imp" accept=".json" class="hide">
+        <button class="btn danger" id="reset">🗑️ Wyczyść mecze</button>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<datalist id="clubs">
+  <option>Real Madryt</option><option>FC Barcelona</option><option>Manchester City</option><option>Liverpool</option>
+  <option>Arsenal</option><option>Manchester United</option><option>Chelsea</option><option>Tottenham</option>
+  <option>Bayern Monachium</option><option>Borussia Dortmund</option><option>Bayer Leverkusen</option>
+  <option>PSG</option><option>Inter Mediolan</option><option>AC Milan</option><option>Juventus</option><option>Napoli</option>
+  <option>Atletico Madryt</option><option>Newcastle</option><option>Aston Villa</option><option>Benfica</option><option>Porto</option>
+  <option>Legia Warszawa</option><option>Lech Poznań</option><option>Polska</option><option>Francja</option>
+  <option>Anglia</option><option>Hiszpania</option><option>Niemcy</option><option>Argentyna</option><option>Brazylia</option><option>Portugalia</option>
+</datalist>
+
+<script>
+const KEY = 'fifawigilia_v1';
+let db = load();
+let mode = '1v1', tblFilter = 'all';
+
+function load(){
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.players && d.matches) return d; } catch(e){}
+  return { players: [], matches: [] };
+}
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify(db)); } catch(e){ toast('Nie udało się zapisać!'); } }
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove('show'), 1600); }
+
+/* --- tabs --- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hide', s.id !== b.dataset.tab));
+  render();
+});
+
+/* --- mode --- */
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll('#modeSeg button').forEach(x => x.classList.toggle('on', x === b));
+  renderForm();
+});
+document.querySelectorAll('#tblSeg button').forEach(b => b.onclick = () => {
+  tblFilter = b.dataset.f;
+  document.querySelectorAll('#tblSeg button').forEach(x => x.classList.toggle('on', x === b));
+  renderTables();
+});
+
+/* --- players --- */
+$('addP').onclick = addPlayer;
+$('newP').onkeydown = e => { if (e.key === 'Enter') addPlayer(); };
+function addPlayer(){
+  const n = $('newP').value.trim();
+  if (!n) return;
+  if (db.players.some(p => p.toLowerCase() === n.toLowerCase())) return toast('Taki gracz już jest');
+  db.players.push(n); $('newP').value = ''; persist(); render(); toast('Dodano ' + n);
+}
+function removePlayer(n){
+  if (db.matches.some(m => [...m.a, ...m.b].includes(n)) && !confirm(n + ' ma rozegrane mecze. Usunąć gracza z listy? (mecze zostaną)')) return;
+  db.players = db.players.filter(p => p !== n); persist(); render();
+}
+
+/* --- match form --- */
+function fillSelect(sel, keep){
+  const v = sel.value;
+  sel.innerHTML = db.players.map(p => `<option>${esc(p)}</option>`).join('');
+  if (keep && db.players.includes(v)) sel.value = v;
+}
+function renderForm(){
+  const ids = ['a1','a2','b1','b2'];
+  ids.forEach(id => fillSelect($(id), true));
+  // default distinct picks
+  const used = new Set();
+  ids.forEach((id, i) => {
+    if (mode === '1v1' && (id === 'a2' || id === 'b2')) return;
+    const s = $(id);
+    if (used.has(s.value)) { const free = db.players.find(p => !used.has(p)); if (free) s.value = free; }
+    used.add(s.value);
+  });
+  document.querySelectorAll('.p2').forEach(s => s.classList.toggle('hide', mode === '1v1'));
+  const need = mode === '1v1' ? 2 : 4;
+  const enough = db.players.length >= need;
+  $('noPlayers').classList.toggle('hide', enough);
+  $('noPlayers').textContent = `Potrzebujesz co najmniej ${need} graczy — dodaj ich w zakładce 👥 Gracze.`;
+  $('matchForm').style.opacity = enough ? 1 : .4;
+  $('save').disabled = !enough;
+}
+$('save').onclick = () => {
+  const a = mode === '1v1' ? [$('a1').value] : [$('a1').value, $('a2').value];
+  const b = mode === '1v1' ? [$('b1').value] : [$('b1').value, $('b2').value];
+  const all = [...a, ...b];
+  if (new Set(all).size !== all.length) return toast('Ten sam gracz dwa razy!');
+  const aS = parseInt($('aS').value, 10), bS = parseInt($('bS').value, 10);
+  if (isNaN(aS) || isNaN(bS) || aS < 0 || bS < 0) return toast('Wpisz poprawny wynik');
+  db.matches.push({ id: Date.now(), t: Date.now(), mode, a, b, aT: $('aT').value.trim(), bT: $('bT').value.trim(), aS, bS });
+  persist();
+  $('aS').value = 0; $('bS').value = 0; $('aT').value = ''; $('bT').value = '';
+  render(); toast('Zapisano ✅');
+};
+function delMatch(id){
+  if (!confirm('Usunąć ten mecz?')) return;
+  db.matches = db.matches.filter(m => m.id !== id); persist(); render();
+}
+
+/* --- history --- */
+function matchHTML(m){
+  const aw = m.aS > m.bS, bw = m.bS > m.aS;
+  const time = new Date(m.t).toLocaleString('pl-PL', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+  return `<div class="h">
+    <div class="l"><span class="${aw?'w':''}">${m.a.map(esc).join(' & ')}</span><small>${esc(m.aT) || '—'}</small></div>
+    <div class="res">${m.aS} : ${m.bS}</div>
+    <div><span class="${bw?'w':''}">${m.b.map(esc).join(' & ')}</span><small>${esc(m.bT) || '—'}</small></div>
+    <div style="text-align:right"><small>${time}<span class="tag">${m.mode === '2v2' ? '2v2' : '1v1'}</span></small><button class="x" onclick="delMatch(${m.id})" title="Usuń">✕</button></div>
+  </div>`;
+}
+function renderHistory(){
+  const list = [...db.matches].reverse();
+  $('history').innerHTML = list.length ? list.map(matchHTML).join('') : '<p class="mut">Brak meczów.</p>';
+  $('recent').innerHTML = list.length ? list.slice(0, 5).map(matchHTML).join('') : '<p class="mut">Jeszcze nic nie zagraliście.</p>';
+}
+
+/* --- tables --- */
+function blank(){ return { M:0, W:0, D:0, L:0, GF:0, GA:0, form:[] }; }
+function add(st, gf, ga){
+  st.M++; st.GF += gf; st.GA += ga;
+  if (gf > ga) { st.W++; st.form.push('W'); } else if (gf === ga) { st.D++; st.form.push('R'); } else { st.L++; st.form.push('P'); }
+}
+const pts = s => s.W * 3 + s.D;
+function sortRows(rows){ return rows.sort((x, y) => pts(y[1]) - pts(x[1]) || (y[1].GF - y[1].GA) - (x[1].GF - x[1].GA) || y[1].GF - x[1].GF); }
+function tableHTML(rows, empty){
+  if (!rows.length) return `<p class="mut">${empty}</p>`;
+  const fc = { W:'var(--acc)', R:'var(--mut)', P:'var(--red)' };
+  return `<table><tr><th>#</th><th class="n">Nazwa</th><th>M</th><th>W</th><th>R</th><th>P</th><th>Bramki</th><th>+/-</th><th>Pkt</th><th>Forma</th></tr>` +
+    rows.map(([n, s], i) => `<tr class="${i === 0 && s.M ? 'p1' : ''}"><td>${i === 0 && s.M ? '👑' : i + 1}</td><td class="n">${esc(n)}</td><td>${s.M}</td><td>${s.W}</td><td>${s.D}</td><td>${s.L}</td><td>${s.GF}:${s.GA}</td><td>${s.GF - s.GA > 0 ? '+' : ''}${s.GF - s.GA}</td><td><b>${pts(s)}</b></td><td style="white-space:nowrap">${s.form.slice(-5).map(f => `<b style="color:${fc[f]}">${f}</b>`).join(' ')}</td></tr>`).join('') +
+    `</table>`;
+}
+function renderTables(){
+  const P = {};
+  const names = new Set(db.players);
+  db.matches.forEach(m => [...m.a, ...m.b].forEach(n => names.add(n)));
+  names.forEach(n => P[n] = blank());
+  const pairs = {};
+  db.matches.forEach(m => {
+    if (tblFilter === 'all' || tblFilter === m.mode) {
+      m.a.forEach(n => add(P[n], m.aS, m.bS));
+      m.b.forEach(n => add(P[n], m.bS, m.aS));
+    }
+    if (m.mode === '2v2') {
+      const ka = [...m.a].sort().join(' & '), kb = [...m.b].sort().join(' & ');
+      add(pairs[ka] ||= blank(), m.aS, m.bS);
+      add(pairs[kb] ||= blank(), m.bS, m.aS);
+    }
+  });
+  $('tblPlayers').innerHTML = tableHTML(sortRows(Object.entries(P).filter(([, s]) => s.M)), 'Brak meczów w tym trybie.');
+  $('tblPairs').innerHTML = tableHTML(sortRows(Object.entries(pairs)), 'Brak meczów 2 na 2.');
+  renderH2H();
+}
+function renderH2H(){
+  const A = $('h2hA'), B = $('h2hB');
+  fillSelect(A, true); fillSelect(B, true);
+  if (A.value === B.value && db.players.length > 1) B.value = db.players.find(p => p !== A.value);
+  const a = A.value, b = B.value;
+  if (!a || !b || a === b) { $('h2h').innerHTML = '<p class="mut">Wybierz dwóch graczy.</p>'; return; }
+  let wa = 0, wb = 0, d = 0, ga = 0, gb = 0;
+  db.matches.filter(m => m.mode === '1v1').forEach(m => {
+    let x, y;
+    if (m.a[0] === a && m.b[0] === b) { x = m.aS; y = m.bS; }
+    else if (m.a[0] === b && m.b[0] === a) { x = m.bS; y = m.aS; }
+    else return;
+    ga += x; gb += y; if (x > y) wa++; else if (y > x) wb++; else d++;
+  });
+  $('h2h').innerHTML = (wa + wb + d) ? `<div class="h" style="grid-template-columns:1fr auto 1fr">
+    <div class="l"><b>${esc(a)}</b><small>${wa} wygranych</small></div>
+    <div class="res">${wa} – ${d} – ${wb}</div>
+    <div><b>${esc(b)}</b><small>${wb} wygranych</small></div></div>
+    <p class="mut" style="text-align:center;margin:8px 0 0;font-size:.85rem">Bramki ${ga}:${gb} · remisy: ${d}</p>` : '<p class="mut">Jeszcze nie grali ze sobą.</p>';
+}
+$('h2hA').onchange = renderH2H; $('h2hB').onchange = renderH2H;
+
+/* --- players list --- */
+function renderPlayers(){
+  $('players').innerHTML = db.players.length
+    ? db.players.map((p, i) => `<span class="chip">${esc(p)}<button class="x" data-i="${i}">✕</button></span>`).join('')
+    : '<p class="mut">Brak graczy.</p>';
+  $('players').querySelectorAll('button').forEach(b => b.onclick = () => removePlayer(db.players[b.dataset.i]));
+}
+
+/* --- data --- */
+$('exp').onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'fifa-wigilia.json'; a.click(); URL.revokeObjectURL(url);
+};
+$('impBtn').onclick = () => $('imp').click();
+$('imp').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => {
+    try { const d = JSON.parse(t); if (!d.players || !d.matches) throw 0; db = d; persist(); render(); toast('Zaimportowano'); }
+    catch(_) { toast('Zły plik'); }
+  });
+  e.target.value = '';
+};
+$('reset').onclick = () => { if (confirm('Na pewno usunąć WSZYSTKIE mecze? Gracze zostaną.')) { db.matches = []; persist(); render(); } };
+
+function render(){ renderForm(); renderHistory(); renderTables(); renderPlayers(); }
+render();
+</script>
+</body>
+</html>
