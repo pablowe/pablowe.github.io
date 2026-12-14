@@ -2,14 +2,14 @@
 (() => {
 // ───────────────────────── constants ─────────────────────────
 const RING = 200;            // radius of the play disc; balls whose centre goes past it "stick out"
-const BAND = 28;             // width of the coloured rim drawn outside the disc
-const CORE = 66, BR = 22;    // hub radius, ball radius
+const BAND = 36;             // width of the coloured rim drawn outside the disc
+const CORE = 82, BR = 24;    // hub radius, ball radius
 const OUT_LIMIT = 10, OUT_GRACE = 2.0;
-const SPAWN_Y = -RING - 76;
+const SPAWN_Y = -RING - 160;  // the drop chute sits well above the disc, like in the reference
 const FALL_G = 1300, FALL_VMAX = 620, ROT = 2.1;
 const PULL = 1150;           // gravity towards the hub
 const ROLL = 520;            // sideways push for a ball resting somewhere unstable
-const MATCH_T = 1.15;        // how long a matched group glows before it pops
+const MATCH_T = 2.0;         // how long a matched group glows before it pops
 const ADJ_TOL = 1.12;        // "touching" tolerance for matching / link lines
 const K_N = 0, K_BLACK = 1;  // colour ball, black numbered ball (garbage / obstacle)
 const QLEN = 6;
@@ -322,7 +322,7 @@ class Board {
       let t = -1, fresh = false;
       for (const b of g) { if (b.mt > 0) t = Math.max(t, b.mt); else fresh = true; }
       if (t < 0) { t = MATCH_T; Sound.match(g.length); }
-      else if (fresh) { t = Math.min(MATCH_T, t + .2); Sound.match(g.length); }
+      else if (fresh) { t = Math.min(MATCH_T, t + .35); Sound.match(g.length); }
       t -= dt;
       for (const b of g) b.mt = Math.max(.0001, t);
       if (t <= 0) toPop.push(g);
@@ -484,13 +484,13 @@ function drawBoard(b, cx, cy, s, opts = {}) {
     const o = b.balls[i], [wx, wy] = pos[i];
     let sc = o.born < 1 ? 1 + Math.sin(o.born * Math.PI) * .18 : 1;
     if (o.mt > 0) {
-      const ph = Math.sin(now * (o.mt < .35 ? 40 : 16)) * .5 + .5;
+      const ph = Math.sin(now * (o.mt < .5 ? 40 : 14)) * .5 + .5;
       sc *= 1.04 + ph * .07;
       ctx.fillStyle = `rgba(255,255,255,${.25 + ph * .35})`;
       ctx.beginPath(); ctx.arc(wx, wy, BR * 1.38, 0, 7); ctx.fill();
     }
     drawBall(o, wx, wy, BR * sc);
-    if (o.mt > 0 && o.mt < .35) { ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(wx, wy, BR * sc, 0, 7); ctx.fill(); }
+    if (o.mt > 0 && o.mt < .5) { ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(wx, wy, BR * sc, 0, 7); ctx.fill(); }
     if (o.out) {
       ctx.setLineDash([5, 5]); ctx.lineWidth = 3; ctx.strokeStyle = b.overT > 0 ? '#ff3030' : '#fff';
       ctx.beginPath(); ctx.arc(wx, wy, BR + 4, 0, 7); ctx.stroke(); ctx.setLineDash([]);
