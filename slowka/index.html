@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1036">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SŁÓWKA – gra słowna na imprezę</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='6' y='6' width='88' height='88' rx='22' fill='%23ffb627'/%3E%3Ctext x='50' y='72' font-size='64' font-family='Arial' font-weight='900' text-anchor='middle' fill='%231a1036'%3EŁ%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bg"></div>
+<div id="conn" class="hidden">Łączenie…</div>
+
+<!-- ───────────── start ───────────── -->
+<section id="home" class="screen">
+  <div class="logo big"><span>S</span><span>Ł</span><span>Ó</span><span>W</span><span>K</span><span>A</span></div>
+  <p class="tag">Łącz literki, układaj słowa, zgarniaj punkty. Im dłuższe słowo – tym lepiej. Słowo, którego nikt inny nie znalazł, liczy się podwójnie!</p>
+  <div class="homeBtns">
+    <button id="hostBtn" class="btn big">📺 Utwórz pokój<small>na telewizorze / laptopie</small></button>
+    <button id="joinBtn" class="btn big alt">📱 Dołącz do gry<small>na telefonie</small></button>
+  </div>
+</section>
+
+<section id="join" class="screen hidden">
+  <div class="logo"><span>S</span><span>Ł</span><span>Ó</span><span>W</span><span>K</span><span>A</span></div>
+  <div class="card form">
+    <label>Kod pokoju<input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"></label>
+    <label>Twoje imię<input id="nameIn" maxlength="12" autocomplete="off" placeholder="np. Ania"></label>
+    <div class="lbl">Wybierz awatar</div>
+    <div id="avPick"></div>
+    <button id="joinGo" class="btn">Dołącz ▶</button>
+    <div id="joinStatus" class="status"></div>
+  </div>
+  <button class="link" id="joinBack">← wróć</button>
+</section>
+
+<!-- ───────────── host (TV) ───────────── -->
+<section id="hLobby" class="screen hidden tv">
+  <div class="lobbyL">
+    <div class="logo"><span>S</span><span>Ł</span><span>Ó</span><span>W</span><span>K</span><span>A</span></div>
+    <div class="card joinCard">
+      <div class="qrBox" id="qr"></div>
+      <div>
+        <div class="howto">Zeskanuj kod telefonem<br>albo wejdź na <b id="joinUrl"></b><br>i wpisz kod pokoju:</div>
+        <div id="roomCode" class="roomCode">····</div>
+      </div>
+    </div>
+    <div class="settings">
+      <div class="set"><span>Rundy</span><div class="seg" data-k="rounds"><button>3</button><button>5</button><button>7</button></div></div>
+      <div class="set"><span>Czas</span><div class="seg" data-k="time"><button data-v="60">1:00</button><button data-v="90">1:30</button><button data-v="120">2:00</button><button data-v="180">3:00</button></div></div>
+      <div class="set"><span>Plansza</span><div class="seg" data-k="size"><button data-v="4">4×4</button><button data-v="5">5×5</button></div></div>
+    </div>
+    <div id="dictStatus" class="status">Wczytywanie słownika…</div>
+  </div>
+  <div class="lobbyR">
+    <h2>Gracze <span id="plCount"></span></h2>
+    <div id="lobbyPlayers" class="lobbyPlayers"><div class="empty">Czekamy na graczy…</div></div>
+    <div class="lobbyActions">
+      <button id="startBtn" class="btn" disabled>Start ▶</button>
+      <div class="hint">👑 Pierwszy gracz może też wystartować grę z telefonu.</div>
+    </div>
+  </div>
+  <button id="fsBtn" class="icon" title="Pełny ekran">⛶</button>
+</section>
+
+<section id="hGame" class="screen hidden tv">
+  <div class="gameTop">
+    <div class="roundLbl" id="hRound">Runda 1/3</div>
+    <div class="timerWrap"><div id="hTimerBar" class="timerBar"></div></div>
+    <div class="timeTxt" id="hTime">1:30</div>
+  </div>
+  <div class="gameMain">
+    <div class="gridWrap"><div id="hGrid" class="grid"></div><div id="hTimeUp" class="timeUp hidden">KONIEC CZASU!</div></div>
+    <div class="side">
+      <div id="hLive" class="live"></div>
+      <div id="feed" class="feed"></div>
+    </div>
+  </div>
+</section>
+
+<section id="hSum" class="screen hidden tv">
+  <div class="sumHead"><h2 id="sumTitle">Runda 1 – podsumowanie</h2><div id="sumStats" class="sumStats"></div></div>
+  <div class="sumMain">
+    <div class="wallBox"><div id="wall" class="wall"></div><div id="missed" class="missed hidden"></div></div>
+    <div id="board" class="board"></div>
+  </div>
+  <div class="sumFoot">
+    <button id="nextBtn" class="btn hidden">Dalej ▶</button>
+    <span id="nextHint" class="hint hidden">albo 👑 na telefonie</span>
+  </div>
+  <div id="spot" class="spot hidden">
+    <div class="spotInner">
+      <div class="spotLbl">NAJLEPSZE SŁOWO RUNDY</div>
+      <div id="spotGrid" class="grid mini"></div>
+      <div id="spotWord" class="spotWord"></div>
+      <div id="spotWho" class="spotWho"></div>
+    </div>
+  </div>
+</section>
+
+<section id="hFinal" class="screen hidden tv">
+  <h1 class="finalTitle">KONIEC GRY!</h1>
+  <div id="podium" class="podium"></div>
+  <div id="finalRest" class="finalRest"></div>
+  <div class="sumFoot"><button id="againBtn" class="btn">↻ Zagraj jeszcze raz</button><span class="hint">albo 👑 na telefonie</span></div>
+</section>
+
+<!-- ───────────── player (phone) ───────────── -->
+<section id="pWait" class="screen hidden phone">
+  <div id="pMe" class="meBig"></div>
+  <div id="pWaitMsg" class="waitMsg">Jesteś w grze! 🎉<br>Czekamy na start…</div>
+  <button id="pStart" class="btn hidden">👑 Start gry ▶</button>
+  <div class="hint small">Kod pokoju: <b id="pCode"></b></div>
+</section>
+
+<section id="pGame" class="screen hidden phone">
+  <div class="pTop">
+    <div class="pill"><small>CZAS</small><b id="pTime">1:30</b></div>
+    <div class="pill"><small>SŁOWA</small><b id="pCount">0</b></div>
+    <div class="pill"><small>PUNKTY</small><b id="pPts">0</b></div>
+  </div>
+  <div id="pWord" class="pWord">&nbsp;</div>
+  <div class="pGridWrap"><div id="pGrid" class="grid"></div><svg id="pPath" class="pathSvg"></svg></div>
+  <div id="pFound" class="pFound"></div>
+</section>
+
+<section id="pSum" class="screen hidden phone">
+  <h2 id="pSumTitle">Runda 1</h2>
+  <div id="pSumPts" class="pSumPts"></div>
+  <div id="pSumList" class="pSumList"></div>
+  <div class="hint">👀 Patrz na ekran!</div>
+  <button id="pNext" class="btn hidden">👑 Dalej ▶</button>
+</section>
+
+<section id="pFinal" class="screen hidden phone">
+  <div id="pFinalRank" class="pFinalRank"></div>
+  <div id="pFinalPts" class="pSumPts"></div>
+  <button id="pAgain" class="btn hidden">👑 Zagraj jeszcze raz</button>
+</section>
+
+<div id="cd" class="cd hidden"><div id="cdRound"></div><div id="cdNum">3</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
