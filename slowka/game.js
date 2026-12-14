@@ -83,8 +83,8 @@ const Dict = {
   words: null, common: null, weights: null, ready: false,
   async load(onProgress) {
     const [d, c] = await Promise.all([fetch('dict.txt').then(r => r.text()), fetch('common.txt').then(r => r.text())]);
-    this.words = d.split('\n');
-    this.common = new Set(c.split('\n'));
+    this.words = d.split(/\r?\n/);
+    this.common = new Set(c.split(/\r?\n/));
     // letter weights from everyday words, slightly flattened so rare letters still show up now and then
     const cnt = {};
     for (const w of this.common) for (const ch of w) cnt[ch] = (cnt[ch] || 0) + 1;
