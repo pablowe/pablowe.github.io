@@ -8,6 +8,7 @@ const OUT_LIMIT = 10, OUT_GRACE = 2.0;
 const SPAWN_Y = -RING - 76;
 const FALL_G = 1300, FALL_VMAX = 620, ROT = 2.1;
 const PULL = 1150;           // gravity towards the hub
+const ROLL = 520;            // sideways push for a ball resting somewhere unstable
 const MATCH_T = 1.15;        // how long a matched group glows before it pops
 const ADJ_TOL = 1.12;        // "touching" tolerance for matching / link lines
 const K_N = 0, K_BLACK = 1;  // colour ball, black numbered ball (garbage / obstacle)
@@ -110,7 +111,7 @@ class Board {
     }
     this.refill(); this.nextHold();
   }
-  newBall(x, y, c, k = K_N, n = 0) { return { x, y, vx: 0, vy: 0, c, k, n, id: ++uid, mt: -1, born: 1, hit: 0 }; }
+  newBall(x, y, c, k = K_N, n = 0) { return { x, y, vx: 0, vy: 0, c, k, n, id: ++uid, mt: -1, born: 1, hit: 0, cn: 0, calm: 0, settled: false }; }
   params() {
     if (this.mode === 'vs') {
       const t = this.time;
@@ -201,51 +202,103 @@ class Board {
     const b = f.b; this.falling = null;
     b.x = f.y * sa; b.y = f.y * ca;          // world (0, y) → disc frame
     b.vx = f.vy * sa; b.vy = f.vy * ca;
-    b.born = .5; b.mt = -1;
+    b.born = .5; b.mt = -1; b.settled = false; b.calm = 0;
     this.balls.push(b);
     this.holdDelay = .3;
   }
+  // Sticky physics: balls that have come to rest are "settled" – heavy and strongly
+  // damped, so a new ball barely nudges them. A moving ball brakes hard as soon as
+  // it touches something (contact damping + strong friction), so it stays close to
+  // where it landed. Settled balls still feel the pull, so they creep into gaps.
   physics(dt) {
     const B = this.balls, n = B.length, SUB = 4, h = dt / SUB;
-    const damp = Math.exp(-3.2 * h), D = 2 * BR, D2 = D * D, mc = CORE + BR;
+    const D = 2 * BR, D2 = D * D, mc = CORE + BR;
+    const dFree = Math.exp(-2.5 * h), dTouch = Math.exp(-5 * h);
+    const IM_REST = .12, FRICTION = .12;
     for (let s = 0; s < SUB; s++) {
       for (const b of B) {
+        b.cn = 0;
+        if (b.settled) { b.vx = b.vy = 0; continue; } // static friction: resting balls stay put
         const d = Math.hypot(b.x, b.y) || 1;
+        const damp = b.cn0 ? dTouch : dFree;
         b.vx = (b.vx - b.x / d * PULL * h) * damp;
         b.vy = (b.vy - b.y / d * PULL * h) * damp;
         b.x += b.vx * h; b.y += b.vy * h;
       }
       for (let it = 0; it < 2; it++) {
         for (let i = 0; i < n; i++) {
-          const a = B[i];
+          const a = B[i], ia = a.settled ? IM_REST : 1;
           for (let j = i + 1; j < n; j++) {
             const c = B[j];
             const dx = c.x - a.x, dy = c.y - a.y, d2 = dx * dx + dy * dy;
             if (d2 >= D2) continue;
-            const d = Math.sqrt(d2) || .001, nx = dx / d, ny = dy / d, ov = (D - d) * .5;
-            a.x -= nx * ov; a.y -= ny * ov; c.x += nx * ov; c.y += ny * ov;
+            const ic = c.settled ? IM_REST : 1, w = ia + ic;
+            const d = Math.sqrt(d2) || .001, nx = dx / d, ny = dy / d, ov = (D - d) / w;
+            a.x -= nx * ov * ia; a.y -= ny * ov * ia; c.x += nx * ov * ic; c.y += ny * ov * ic;
+            a.cn++; c.cn++;
             const rv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
-            if (rv < 0) {
-              const j2 = rv * .55;
-              a.vx += nx * j2; a.vy += ny * j2; c.vx -= nx * j2; c.vy -= ny * j2;
-              if (rv < -260) { a.hit = c.hit = .12; }
+            if (rv < 0) { // fully inelastic
+              const jn = rv / w;
+              a.vx += nx * jn * ia; a.vy += ny * jn * ia; c.vx -= nx * jn * ic; c.vy -= ny * jn * ic;
             }
-            // contact friction: damp relative sliding so piles settle
-            const tx = -ny, ty = nx, tv = (c.vx - a.vx) * tx + (c.vy - a.vy) * ty, fr = tv * .04;
-            a.vx += tx * fr; a.vy += ty * fr; c.vx -= tx * fr; c.vy -= ty * fr;
+            const tx = -ny, ty = nx, tv = (c.vx - a.vx) * tx + (c.vy - a.vy) * ty, jt = tv * FRICTION / w;
+            a.vx += tx * jt * ia; a.vy += ty * jt * ia; c.vx -= tx * jt * ic; c.vy -= ty * jt * ic;
           }
         }
         for (const b of B) {
           const d = Math.hypot(b.x, b.y);
           if (d < mc) {
-            const k = d > .001 ? mc / d : 1;
-            if (d <= .001) { b.x = 0; b.y = -mc; } else { b.x *= k; b.y *= k; }
+            if (d <= .001) { b.x = 0; b.y = -mc; } else { b.x *= mc / d; b.y *= mc / d; }
             const nx = b.x / mc, ny = b.y / mc, vn = b.vx * nx + b.vy * ny;
-            if (vn < 0) { b.vx -= nx * vn * 1.1; b.vy -= ny * vn * 1.1; if (vn < -260) b.hit = .12; }
+            if (vn < 0) { b.vx -= nx * vn; b.vy -= ny * vn; }
+            const vt = -b.vx * ny + b.vy * nx; // friction against the hub
+            b.vx += ny * vt * FRICTION; b.vy -= nx * vt * FRICTION;
+            b.cn++;
           }
         }
       }
     }
+    // sleep / wake: a ball may rest only where it is stable – on the hub, or with
+    // something underneath and neighbours on both sides. Anywhere else it is pushed
+    // sideways (away from its support) so it quickly rolls into the nearest pocket.
+    for (const b of B) {
+      b.cn0 = b.cn;
+      const st = this.stable(b, D, mc);
+      if (b.settled) { if (!st.ok) { b.settled = false; b.calm = 0; } continue; }
+      const sp = Math.hypot(b.vx, b.vy);
+      if (st.ok) {
+        if (sp < 35) { b.calm = (b.calm || 0) + dt; if (b.calm > .1) { b.settled = true; b.vx = b.vy = 0; } }
+        else b.calm = 0;
+      } else {
+        b.calm = 0;
+        if (b.cn0) {
+          const d = Math.hypot(b.x, b.y) || 1, tx = b.y / d, ty = -b.x / d; // t = (-iy, ix)
+          b.vx += tx * st.dir * ROLL * dt; b.vy += ty * st.dir * ROLL * dt;
+        }
+      }
+    }
+  }
+  stable(b, D, mc) {
+    const d2 = b.x * b.x + b.y * b.y;
+    if (d2 < (mc + 2) ** 2) return { ok: true, dir: 0 };
+    const d = Math.sqrt(d2), ix = -b.x / d, iy = -b.y / d; // inward direction
+    const near = (D + 2) ** 2;
+    let left = false, right = false, below = false, lean = 0;
+    for (const o of this.balls) {
+      if (o === b) continue;
+      const dx = o.x - b.x, dy = o.y - b.y;
+      if (dx * dx + dy * dy > near) continue;
+      const l = Math.sqrt(dx * dx + dy * dy) || 1, dot = (dx * ix + dy * iy) / l;
+      if (dot < -.45) continue; // above us – no support
+      if (dot > .3) below = true;
+      const cr = (ix * dy - iy * dx) / l;
+      lean += cr;
+      if (cr > .03) left = true; else if (cr < -.03) right = true;
+      if (below && left && right) return { ok: true, dir: 0 };
+    }
+    // roll away from where the support is; if perfectly balanced pick a side
+    const dir = lean > .02 ? -1 : lean < -.02 ? 1 : (b.id % 2 ? 1 : -1);
+    return { ok: false, dir };
   }
   touching(a, b) { const dx = a.x - b.x, dy = a.y - b.y, m = 2 * BR * ADJ_TOL; return dx * dx + dy * dy < m * m; }
   groups() {
@@ -291,6 +344,7 @@ class Board {
       }
     }
     this.balls = this.balls.filter(b => !set.has(b));
+    for (const b of this.balls) { b.settled = false; b.calm = 0; } // let the pile fall into the gap
     const size = g.length;
     const pts = Math.round(size * 10 * (1 + (size - 5) * .5) * this.chain) + blacks * 15;
     this.score += pts;
