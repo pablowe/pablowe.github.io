@@ -47,7 +47,7 @@
   <!-- VS MENU -->
   <div id="vsMenu" class="screen hidden">
     <h2>Gra na 2 urządzenia</h2>
-    <p class="sub small">Oba telefony muszą mieć internet (to samo Wi‑Fi albo dane komórkowe).</p>
+    <p class="sub small">Oba urządzenia muszą mieć internet (Wi‑Fi albo dane komórkowe). Gra łączy się bezpośrednio, a jeśli sieć na to nie pozwala – przez serwer.</p>
     <button class="big" id="hostBtn">Stwórz pokój</button>
     <div class="joinRow">
       <input id="codeIn" maxlength="4" placeholder="KOD" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -91,6 +91,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="game.js"></script>
 </body>

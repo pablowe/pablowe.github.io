@@ -554,58 +554,141 @@ function toMenu() {
   state = 'menu'; me = null; opp = null; Net.close(); show('menu'); hud(false);
 }
 
-// ───────────────────────── networking (WebRTC via PeerJS) ─────────────────────────
+// ───────────────────────── networking ─────────────────────────
+// Two transports, tried together:
+//  • 'rtc'   – direct WebRTC data channel (PeerJS). Fast, but often blocked between two PCs
+//              (mDNS host candidates, routers without NAT hairpinning, no working TURN).
+//  • 'relay' – JSON messages through public MQTT-over-WebSocket brokers (outbound HTTPS only,
+//              works on almost any network). Published to two brokers at once, de-duplicated.
+// The host picks whichever comes up first (prefers rtc for a few seconds) and tells the guest
+// via the 'start' message; after that only that transport is used.
 let rematch = { me: false, them: false };
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const TOPIC = 'pablowe/kulki/v2/';
+const Relay = {
+  clients: [],
+  start(sub, onMsg, onUp) {
+    this.stop();
+    if (!window.mqtt) return;
+    for (const url of BROKERS) {
+      try {
+        const c = mqtt.connect(url, { clean: true, connectTimeout: 8000, reconnectPeriod: 2500, keepalive: 30,
+          clientId: 'kulki_' + Math.random().toString(36).slice(2, 12) });
+        c.on('connect', () => c.subscribe(sub, { qos: 0 }, () => onUp && onUp()));
+        c.on('message', (t, p) => { let m; try { m = JSON.parse(p.toString()); } catch (e) { return; } try { onMsg(m); } catch (e) { console.error(e); } });
+        c.on('error', () => {});
+        this.clients.push(c);
+      } catch (e) {}
+    }
+  },
+  up() { return this.clients.some(c => c.connected); },
+  pub(topic, m) { const s = JSON.stringify(m); for (const c of this.clients) if (c.connected) { try { c.publish(topic, s, { qos: 0 }); } catch (e) {} } },
+  stop(graceful) { for (const c of this.clients) { try { c.end(!graceful); } catch (e) {} } this.clients = []; },
+};
+
 const Net = {
-  peer: null, conn: null, isHost: false, sendT: 0,
-  code() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)]; return s; },
-  available() { return typeof window.Peer === 'function'; },
+  peer: null, conn: null, isHost: false, sendT: 0, hbT: 0,
+  link: null, code: '', gid: '', peerTopic: '', outQ: 0, lastSnapQ: 0, seen: new Set(),
+  lastRecv: 0, waitT: 0, joinT: 0, rtcErr: '', startMsg: null,
+  newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)]; return s; },
+  available() { return typeof window.Peer === 'function' || !!window.mqtt; },
+  reset() { this.link = null; this.outQ = 0; this.lastSnapQ = 0; this.seen = new Set(); this.startMsg = null; this.rtcErr = ''; },
+
   host() {
-    this.close(); this.isHost = true;
-    const code = this.code();
+    this.close(); this.reset(); this.isHost = true;
+    const code = this.code = this.newCode();
     $('roomCode').textContent = code; $('qr').innerHTML = ''; $('hostStatus').textContent = 'Łączenie z serwerem…';
     const url = location.origin + location.pathname + '?join=' + code;
     if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createImgTag(6, 0); }
     show('hostWait');
-    const peer = this.peer = new Peer(PEER_PREFIX + code, { debug: 0 });
-    peer.on('open', () => { $('hostStatus').textContent = 'Czekam na drugiego gracza…'; });
-    peer.on('connection', c => { if (this.conn && this.conn.open) { c.close(); return; } this.setup(c); });
-    peer.on('error', e => {
-      if (e.type === 'unavailable-id') { this.host(); return; }
-      $('hostStatus').textContent = 'Błąd połączenia: ' + e.type;
-    });
+    const ready = () => { if (!this.link) $('hostStatus').textContent = 'Czekam na drugiego gracza…'; };
+    Relay.start(TOPIC + code + '/h', m => this.recv(m, 'relay'), ready);
+    if (window.Peer) {
+      const peer = this.peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+      peer.on('open', ready);
+      peer.on('connection', c => {
+        if (this.link) return;
+        this.conn = c;
+        c.on('open', () => { if (!this.link) this.begin('rtc'); });
+        c.on('data', m => { try { this.recv(m, 'rtc'); } catch (e) { console.error(e); } });
+        c.on('close', () => { if (this.link === 'rtc') this.lost(); });
+        c.on('error', () => { if (this.link === 'rtc') this.lost(); });
+      });
+      peer.on('error', e => { if (e.type === 'unavailable-id') this.host(); });
+    }
   },
   join(code) {
-    this.close(); this.isHost = false;
     code = (code || '').toUpperCase().trim();
     if (code.length !== 4) { toast('Wpisz 4-znakowy kod', '#ff8080'); return; }
+    this.close(); this.reset(); this.isHost = false;
+    this.code = code; this.gid = Math.random().toString(36).slice(2, 10);
+    this.peerTopic = TOPIC + code + '/h';
     show('joinWait'); $('joinStatus').textContent = 'Łączenie z pokojem ' + code + '…';
-    const peer = this.peer = new Peer({ debug: 0 });
-    peer.on('open', () => this.setup(peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' })));
-    peer.on('error', e => {
-      $('joinStatus').textContent = e.type === 'peer-unavailable' ? 'Nie ma pokoju ' + code + ' – sprawdź kod.' : 'Błąd połączenia: ' + e.type;
-    });
+    this.joinT = 15; this.waitT = 0;
+    Relay.start(TOPIC + code + '/g/' + this.gid, m => this.recv(m, 'relay'), () => this.hello());
+    if (window.Peer) {
+      const peer = this.peer = new Peer({ debug: 0 });
+      peer.on('open', () => {
+        const c = this.conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
+        c.on('data', m => { try { this.recv(m, 'rtc'); } catch (e) { console.error(e); } });
+        c.on('close', () => { if (this.link === 'rtc') this.lost(); });
+        c.on('error', () => { if (this.link === 'rtc') this.lost(); });
+      });
+      peer.on('error', e => { this.rtcErr = e.type; });
+    }
   },
-  setup(c) {
-    this.conn = c;
-    c.on('open', () => {
-      if (this.isHost) { const seed = (Math.random() * 2 ** 31) | 0; this.send({ t: 'start', seed }); startVs(seed); }
-      else $('joinStatus').textContent = 'Połączono! Start…';
-    });
-    c.on('data', m => this.onData(m));
-    c.on('close', () => this.lost());
-    c.on('error', () => this.lost());
+  hello() { if (!this.isHost && !this.link) Relay.pub(this.peerTopic, { t: 'hello', gid: this.gid }); },
+
+  // host: start the match on the chosen transport
+  begin(via) {
+    this.link = via; this.lastRecv = performance.now();
+    if (via === 'rtc') Relay.stop();
+    this.startMatch();
   },
-  lost() {
-    if (!this.conn) return;
-    this.conn = null;
-    if (mode === 'vs' && state !== 'menu') { toast('Rozłączono z przeciwnikiem', '#ff8080', 2500); toMenu(); }
+  startMatch() {
+    const seed = (Math.random() * 2 ** 31) | 0;
+    this.startMsg = { t: 'start', seed };
+    this.send(this.startMsg);
+    startVs(seed);
+    toast(this.link === 'rtc' ? 'Połączono bezpośrednio' : 'Połączono przez serwer', '#7dffb0', 1500);
   },
-  send(m) { if (this.conn && this.conn.open) { try { this.conn.send(m); } catch (e) {} } },
-  onData(m) {
+  startRematch() { this.startMatch(); },
+
+  send(m) {
+    if (!this.link) return;
+    m._n = ++this.outQ;
+    if (this.link === 'rtc') { if (this.conn && this.conn.open) { try { this.conn.send(m); } catch (e) {} } }
+    else Relay.pub(this.peerTopic, m);
+  },
+  recv(m, via) {
     if (!m || typeof m !== 'object') return;
+    if (this.link && via !== this.link) return;
+    // host: guest announced itself through the relay
+    if (m.t === 'hello') {
+      if (!this.isHost) return;
+      if (!this.link && !this.gid) {
+        this.gid = String(m.gid).slice(0, 16); this.peerTopic = TOPIC + this.code + '/g/' + this.gid;
+        $('hostStatus').textContent = 'Gracz dołącza…';
+        this.waitT = 3.5; // give the direct connection a moment, then fall back to relay
+      } else if (this.link === 'relay' && m.gid === this.gid && this.startMsg && state === 'countdown') {
+        Relay.pub(this.peerTopic, this.startMsg); // guest missed the start message
+      }
+      return;
+    }
+    if (m._n) {
+      if (m.t === 's') { if (m._n <= this.lastSnapQ) return; this.lastSnapQ = m._n; }
+      else { if (this.seen.has(m._n)) return; this.seen.add(m._n); if (this.seen.size > 400) this.seen = new Set([...this.seen].slice(-200)); }
+    }
+    this.lastRecv = performance.now();
     switch (m.t) {
-      case 'start': startVs(m.seed); break;
+      case 'start':
+        if (this.isHost) return;
+        if (!this.link) {
+          this.link = via;
+          if (via === 'rtc') Relay.stop(); else { try { this.peer && this.peer.destroy(); } catch (e) {} this.peer = null; this.conn = null; }
+          toast(via === 'rtc' ? 'Połączono bezpośrednio' : 'Połączono przez serwer', '#7dffb0', 1500);
+        }
+        startVs(m.seed); break;
       case 's': if (mode === 'vs' && me) opp = remoteFromSnap(m, opp); break;
       case 'g': if (me && state !== 'over') { me.pendingGarbage += Math.min(10, m.n | 0); toast('⚠ +' + m.n + ' od rywala', '#ff6b6b', 900); } break;
       case 'over': if (state === 'play' || state === 'countdown') endVs(true); break;
@@ -613,19 +696,47 @@ const Net = {
         rematch.them = true;
         if (this.isHost && rematch.me) this.startRematch();
         break;
+      case 'bye': this.lost(); break;
     }
   },
-  startRematch() { const seed = (Math.random() * 2 ** 31) | 0; this.send({ t: 'start', seed }); startVs(seed); },
+  lost() {
+    if (!this.link) return;
+    this.close();
+    if (mode === 'vs' && state !== 'menu') { toast('Rozłączono z przeciwnikiem', '#ff8080', 2500); toMenu(); }
+  },
   tick(dt) {
-    if (mode !== 'vs' || !me || !this.conn) return;
+    // host waiting for direct connection before falling back to relay
+    if (this.isHost && !this.link && this.waitT > 0) {
+      this.waitT -= dt;
+      if (this.waitT <= 0) this.begin('relay');
+    }
+    // guest: keep announcing, give up after a while
+    if (!this.isHost && !this.link && this.joinT > 0) {
+      this.joinT -= dt; this.waitT -= dt;
+      if (this.waitT <= 0) { this.waitT = 1.5; this.hello(); }
+      if (this.joinT <= 0) {
+        $('joinStatus').textContent = (this.rtcErr === 'peer-unavailable' && !Relay.up())
+          ? 'Nie ma pokoju ' + this.code + ' – sprawdź kod.'
+          : !Relay.up() && !this.peer ? 'Brak połączenia z serwerem gry.' : 'Nie udało się połączyć z pokojem ' + this.code + '. Sprawdź kod i czy drugie urządzenie czeka w pokoju.';
+      }
+    }
+    if (!this.link) return;
+    const now = performance.now();
+    if (now - this.lastRecv > 10000) { this.lost(); return; }
+    this.hbT -= dt;
+    if (this.hbT <= 0) { this.hbT = 1; this.send({ t: 'hb' }); }
+    if (mode !== 'vs' || !me) return;
     this.sendT -= dt;
-    if (this.sendT <= 0 && state === 'play') { this.sendT = .08; this.send(me.snapshot()); }
+    if (this.sendT <= 0 && state === 'play') { this.sendT = this.link === 'rtc' ? .08 : .12; this.send(me.snapshot()); }
   },
   close() {
+    if (this.link) this.send({ t: 'bye' });
+    this.link = null; this.waitT = 0; this.joinT = 0; this.gid = '';
     const c = this.conn; this.conn = null;
     try { c && c.close(); } catch (e) {}
     try { this.peer && this.peer.destroy(); } catch (e) {}
     this.peer = null;
+    Relay.stop(true);
   },
 };
 
@@ -702,7 +813,7 @@ $('quitBtn').onclick = toMenu;
 $('menuBtn').onclick = toMenu;
 $('againBtn').onclick = () => {
   if (mode === 'solo') { startSolo(); return; }
-  if (!Net.conn) { toast('Przeciwnik się rozłączył', '#ff8080'); toMenu(); return; }
+  if (!Net.link) { toast('Przeciwnik się rozłączył', '#ff8080'); toMenu(); return; }
   rematch.me = true; $('againBtn').textContent = 'Czekam na rywala…';
   Net.send({ t: 'rematch' });
   if (Net.isHost && rematch.them) Net.startRematch();
