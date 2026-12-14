@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#121633">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>KULKI – zakręć i sklej</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23121633' stroke='%233db8ff' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23ffd23f'/%3E%3Ccircle cx='50' cy='22' r='10' fill='%23ff4d6d'/%3E%3Ccircle cx='76' cy='60' r='10' fill='%2343d17a'/%3E%3Ccircle cx='26' cy='62' r='10' fill='%23b26bff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <button id="pauseBtn" class="icon" aria-label="Pauza">❚❚</button>
+    <div class="pill"><small>WYNIK</small><b id="scoreTxt">0</b></div>
+    <div class="pill" id="levelPill"><small>POZIOM</small><b id="levelTxt">1</b></div>
+    <div class="pill" id="bestPill"><small>REKORD</small><b id="bestTxt">0</b></div>
+    <button id="muteBtn" class="icon" aria-label="Dźwięk">🔊</button>
+  </div>
+
+  <div id="controls" class="hidden">
+    <button id="btnL" aria-label="Obróć w lewo">⟲</button>
+    <button id="btnD" aria-label="Upuść">⬇</button>
+    <button id="btnR" aria-label="Obróć w prawo">⟳</button>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- MENU -->
+  <div id="menu" class="screen">
+    <h1><span class="k1">K</span><span class="k2">U</span><span class="k3">L</span><span class="k4">K</span><span class="k5">I</span></h1>
+    <p class="sub">zakręć &amp; sklej</p>
+    <button class="big" id="soloBtn">▶ Graj solo</button>
+    <button class="big alt" id="vsBtn">⚔ Gra na 2 urządzenia</button>
+    <div class="help">
+      <p>Obracaj koło, upuszczaj kulki z góry. <b>5 lub więcej</b> stykających się kulek tego samego koloru znika. Kulki odcięte od środka spadają (bonus!).</p>
+      <p>Jeśli <b>10 kulek</b> wystaje poza ring przez 2 sekundy – koniec gry.</p>
+      <p class="keys">Klawiatura: ← → (A/D) obrót · spacja / ↓ upuść · P pauza<br>Dotyk: przeciągnij w bok = obrót · stuknij = upuść</p>
+    </div>
+  </div>
+
+  <!-- VS MENU -->
+  <div id="vsMenu" class="screen hidden">
+    <h2>Gra na 2 urządzenia</h2>
+    <p class="sub small">Oba telefony muszą mieć internet (to samo Wi‑Fi albo dane komórkowe).</p>
+    <button class="big" id="hostBtn">Stwórz pokój</button>
+    <div class="joinRow">
+      <input id="codeIn" maxlength="4" placeholder="KOD" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="big alt" id="joinBtn">Dołącz</button>
+    </div>
+    <button class="link" id="vsBack">← wróć</button>
+  </div>
+
+  <!-- HOST WAIT -->
+  <div id="hostWait" class="screen hidden">
+    <h2>Pokój</h2>
+    <div id="roomCode">····</div>
+    <div id="qr"></div>
+    <p class="sub small" id="hostStatus">Łączenie z serwerem…</p>
+    <p class="sub small">Na drugim urządzeniu zeskanuj kod QR albo wpisz kod w „Dołącz”.</p>
+    <button class="link" id="hostCancel">← anuluj</button>
+  </div>
+
+  <!-- JOIN WAIT -->
+  <div id="joinWait" class="screen hidden">
+    <h2>Dołączanie…</h2>
+    <p class="sub small" id="joinStatus">Łączenie…</p>
+    <button class="link" id="joinCancel">← anuluj</button>
+  </div>
+
+  <!-- PAUSE -->
+  <div id="pause" class="screen hidden">
+    <h2>Pauza</h2>
+    <button class="big" id="resumeBtn">▶ Graj dalej</button>
+    <button class="big alt" id="quitBtn">Menu</button>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="over" class="screen hidden">
+    <h2 id="overTitle">Koniec gry</h2>
+    <div id="overScore">0</div>
+    <p class="sub" id="overInfo"></p>
+    <button class="big" id="againBtn">↻ Jeszcze raz</button>
+    <button class="big alt" id="menuBtn">Menu</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
