@@ -1,18 +1,23 @@
 'use strict';
 (() => {
 // ───────────────────────── constants ─────────────────────────
-const RING = 200, CORE = 46, BR = 14;
-const ADJ2 = (BR * 2 * 1.12) ** 2;
+const RING = 200;            // radius of the play disc; balls whose centre goes past it "stick out"
+const BAND = 28;             // width of the coloured rim drawn outside the disc
+const CORE = 66, BR = 22;    // hub radius, ball radius
 const OUT_LIMIT = 10, OUT_GRACE = 2.0;
-const SPAWN_Y = -RING - 46;
-const G = 2600, VMAX = 1300, ROT = 3.0;
-const K_N = 0, K_STONE = 1, K_BUB = 2, K_NUM = 3;
+const SPAWN_Y = -RING - 76;
+const FALL_G = 1300, FALL_VMAX = 620, ROT = 2.1;
+const PULL = 1150;           // gravity towards the hub
+const MATCH_T = 1.15;        // how long a matched group glows before it pops
+const ADJ_TOL = 1.12;        // "touching" tolerance for matching / link lines
+const K_N = 0, K_BLACK = 1;  // colour ball, black numbered ball (garbage / obstacle)
+const QLEN = 6;
 const PAL = [
   ['#ff4d6d', '#9e1035'], ['#3db8ff', '#0b5d9c'], ['#ffd23f', '#a87400'],
   ['#43d17a', '#137a3d'], ['#b26bff', '#5b24a8'], ['#ff8f3a', '#a84a00'],
 ];
 const PEER_PREFIX = 'pablowe-kulki-v1-';
-const BOX_TOP = 278, BOX_BOT = 236, BOX_W = 2 * RING + 24; // logical board box around center
+const BOX_TOP = -SPAWN_Y + 34, BOX_BOT = RING + BAND + 52, BOX_W = 2 * (RING + BAND) + 12;
 
 // ───────────────────────── helpers ─────────────────────────
 function mulberry32(a) {
@@ -27,31 +32,19 @@ const $ = id => document.getElementById(id);
 let uid = 0;
 
 // ───────────────────────── sprites ─────────────────────────
-const SPR = 72;
+const SPR = 96;
 function makeSprite(kind, ci) {
   const c = document.createElement('canvas'); c.width = c.height = SPR;
   const x = c.getContext('2d'); const r = SPR / 2 - 2;
   x.translate(SPR / 2, SPR / 2);
-  if (kind === K_BUB) {
-    const g = x.createRadialGradient(-r * .3, -r * .3, r * .1, 0, 0, r);
-    g.addColorStop(0, 'rgba(255,255,255,.5)'); g.addColorStop(.65, 'rgba(160,215,255,.12)'); g.addColorStop(1, 'rgba(200,240,255,.55)');
-    x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill();
-    x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 2.5; x.stroke();
-    x.fillStyle = 'rgba(255,255,255,.8)'; x.beginPath(); x.ellipse(-r * .38, -r * .42, r * .22, r * .12, -.7, 0, 7); x.fill();
-    return c;
-  }
-  const [f, d] = kind === K_STONE ? ['#a3a9b6', '#454a55'] : PAL[ci];
+  const [f, d] = kind === K_BLACK ? ['#4b4f5c', '#0b0c10'] : PAL[ci];
   const g = x.createRadialGradient(-r * .35, -r * .4, r * .05, 0, 0, r * 1.05);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(.2, f); g.addColorStop(1, d);
+  g.addColorStop(0, kind === K_BLACK ? '#9aa0b0' : '#ffffff'); g.addColorStop(.22, f); g.addColorStop(1, d);
   x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill();
-  x.lineWidth = 2; x.strokeStyle = 'rgba(0,0,0,.35)'; x.stroke();
-  if (kind === K_STONE) {
-    x.strokeStyle = 'rgba(30,32,40,.7)'; x.lineWidth = 2.5; x.lineCap = 'round';
-    x.beginPath(); x.moveTo(-r * .5, -r * .2); x.lineTo(-r * .1, r * .05); x.lineTo(-r * .2, r * .5);
-    x.moveTo(-r * .1, r * .05); x.lineTo(r * .45, -r * .1); x.lineTo(r * .55, r * .3); x.stroke();
-  } else {
+  x.lineWidth = 2.5; x.strokeStyle = 'rgba(0,0,0,.35)'; x.stroke();
+  if (kind !== K_BLACK) {
     // pattern glyph (helps colour-blind players)
-    x.fillStyle = 'rgba(255,255,255,.42)'; x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 4;
+    x.fillStyle = 'rgba(255,255,255,.42)'; x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 5;
     const s = r * .36;
     x.beginPath();
     switch (ci) {
@@ -68,8 +61,8 @@ function makeSprite(kind, ci) {
   return c;
 }
 const SPRITES = PAL.map((_, i) => makeSprite(K_N, i));
-const STONE_SPR = makeSprite(K_STONE, 0), BUB_SPR = makeSprite(K_BUB, 0);
-const sprOf = b => b.k === K_STONE ? STONE_SPR : b.k === K_BUB ? BUB_SPR : SPRITES[b.c];
+const BLACK_SPR = makeSprite(K_BLACK, 0);
+const sprOf = b => b.k === K_BLACK ? BLACK_SPR : SPRITES[b.c];
 
 // ───────────────────────── sound ─────────────────────────
 const Sound = {
@@ -83,10 +76,10 @@ const Sound = {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
     o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur + .02);
   },
-  stick() { this.tone(180, .08, 'triangle', .18, .6); },
+  stick() { this.tone(170, .09, 'triangle', .16, .6); },
+  match(n) { this.tone(440 + n * 40, .22, 'triangle', .08, 1.5); },
   pop(i) { this.tone(500 + i * 70, .09, 'sine', .12, 1.6, i * .035); },
-  bubble() { this.tone(900, .07, 'sine', .12, 2); },
-  drop() { this.tone(300, .25, 'triangle', .12, .4); },
+  drop() { this.tone(300, .25, 'triangle', .1, .4); },
   level() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, .16, 'square', .06, 1, i * .09)); },
   warn() { this.tone(220, .12, 'square', .05); },
   over() { [392, 330, 262, 196].forEach((f, i) => this.tone(f, .25, 'sawtooth', .07, 1, i * .16)); },
@@ -95,6 +88,9 @@ const Sound = {
 };
 
 // ───────────────────────── board (one player's game) ─────────────────────────
+// Balls live in the disc's own (rotating) frame and are pulled towards the hub,
+// pushing each other around until they settle. The player rotates the disc and
+// drops balls in from the top.
 class Board {
   constructor(seed, mode) {
     this.rng = mulberry32(seed); this.grng = mulberry32(seed ^ 0x5bd1e995);
@@ -103,42 +99,47 @@ class Board {
     this.level = 1; this.cleared = 0; this.score = 0; this.time = 0;
     this.queue = []; this.holding = null; this.falling = null;
     this.dropTimer = 0; this.dropMax = 1; this.holdDelay = 0;
-    this.parts = []; this.fallers = []; this.texts = [];
+    this.parts = []; this.texts = [];
     this.outCount = 0; this.overT = 0; this.dead = false;
     this.pendingGarbage = 0; this.onAttack = null; this.flash = 0;
-    for (let i = 0; i < 10; i++) {
-      const a = i / 10 * Math.PI * 2 + .3;
-      this.balls.push({ x: Math.cos(a) * (CORE + BR), y: Math.sin(a) * (CORE + BR), c: Math.floor(this.rng() * this.params().colors), k: K_N, n: 0, id: ++uid, born: 1 });
+    this.chain = 0; this.chainT = 0;
+    const cols = this.params().colors;
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2 - Math.PI / 2;
+      this.balls.push(this.newBall(Math.cos(a) * (CORE + BR), Math.sin(a) * (CORE + BR), i % cols));
     }
     this.refill(); this.nextHold();
   }
+  newBall(x, y, c, k = K_N, n = 0) { return { x, y, vx: 0, vy: 0, c, k, n, id: ++uid, mt: -1, born: 1, hit: 0 }; }
   params() {
     if (this.mode === 'vs') {
       const t = this.time;
-      return { colors: t < 75 ? 4 : 5, interval: Math.max(.9, 3.0 - t / 45), pBub: .05, pStone: t > 40 ? .04 : 0, pNum: 0 };
+      return { colors: t < 60 ? 4 : 5, interval: Math.max(1.5, 4.0 - t / 50), pBlack: 0 };
     }
     const L = this.level;
     return {
-      colors: L < 2 ? 3 : L < 4 ? 4 : L < 7 ? 5 : 6,
-      target: Math.min(60, 10 + L * 4),
-      interval: Math.max(1.1, 3.6 - L * .22),
-      pBub: L >= 3 ? .06 : 0, pStone: L >= 4 ? .05 : 0, pNum: L >= 5 ? .05 : 0,
+      colors: L < 3 ? 4 : 5,
+      target: Math.min(60, 15 + L * 5),
+      interval: Math.max(1.8, 4.6 - L * .25),
+      pBlack: L >= 4 ? Math.min(.1, .025 * (L - 3)) : 0,
     };
   }
   makeBall() {
-    const p = this.params(), r = this.rng();
-    const b = { x: 0, y: 0, c: Math.floor(this.rng() * p.colors), k: K_N, n: 0, id: ++uid, born: 0 };
-    if (r < p.pBub) { b.k = K_BUB; b.c = -1; }
-    else if (r < p.pBub + p.pStone) { b.k = K_STONE; b.c = -1; }
-    else if (r < p.pBub + p.pStone + p.pNum) { b.k = K_NUM; b.n = 2; }
+    const p = this.params();
+    const b = this.newBall(0, 0, Math.floor(this.rng() * p.colors));
+    if (this.rng() < p.pBlack) { b.k = K_BLACK; b.c = -1; b.n = 1 + Math.floor(this.rng() * 2); }
+    b.born = 0;
     return b;
   }
-  refill() { while (this.queue.length < 3) this.queue.push(this.makeBall()); }
+  refill() { while (this.queue.length < QLEN) this.queue.push(this.makeBall()); }
   nextHold() {
     if (this.pendingGarbage > 0) {
       const n = Math.min(3, this.pendingGarbage); this.pendingGarbage -= n;
-      const cols = this.params().colors;
-      for (let i = 0; i < n; i++) this.queue.unshift({ x: 0, y: 0, c: Math.floor(this.grng() * cols), k: K_NUM, n: 2, id: ++uid, born: 0, g: true });
+      for (let i = 0; i < n; i++) {
+        const b = this.newBall(0, 0, -1, K_BLACK, 1 + Math.floor(this.grng() * 3)); b.g = true; b.born = 0;
+        this.queue.unshift(b);
+      }
+      this.queue.length = Math.max(QLEN, n);
       Sound.garbage();
     }
     this.holding = this.queue.shift(); this.refill();
@@ -147,7 +148,7 @@ class Board {
   get dropFrac() { return this.holding ? Math.max(0, this.dropTimer / this.dropMax) : 0; }
   drop() {
     if (!this.holding || this.falling || this.dead) return;
-    this.falling = { b: this.holding, y: SPAWN_Y, vy: 200 };
+    this.falling = { b: this.holding, y: SPAWN_Y, vy: 140 };
     this.holding = null; this.holdDelay = 0;
     Sound.drop();
   }
@@ -158,8 +159,9 @@ class Board {
     if (this.dead) return;
     this.time += dt;
     this.flash = Math.max(0, this.flash - dt);
+    this.chainT -= dt; if (this.chainT <= 0) this.chain = 0;
     const target = this.input * ROT;
-    this.av += (target - this.av) * Math.min(1, dt * 14);
+    this.av += (target - this.av) * Math.min(1, dt * 12);
     this.angle += this.av * dt;
 
     if (this.holding) {
@@ -168,10 +170,11 @@ class Board {
       this.holdDelay -= dt; if (this.holdDelay <= 0) this.nextHold();
     }
     if (this.falling) this.stepFalling(dt);
+    this.physics(dt);
+    this.matches(dt);
 
-    for (const b of this.balls) if (b.born < 1) b.born = Math.min(1, b.born + dt * 8);
-    // overflow check
-    let out = 0; const lim = (RING - BR * .3) ** 2;
+    for (const b of this.balls) { if (b.born < 1) b.born = Math.min(1, b.born + dt * 6); if (b.hit > 0) b.hit -= dt; }
+    let out = 0; const lim = (RING - BR * .4) ** 2;
     for (const b of this.balls) { b.out = b.x * b.x + b.y * b.y > lim; if (b.out) out++; }
     this.outCount = out;
     if (out >= OUT_LIMIT) {
@@ -180,101 +183,126 @@ class Board {
       if (this.overT >= OUT_GRACE) { this.dead = true; this.onDead && this.onDead(); }
     } else this.overT = 0;
   }
+  // ball falls straight down (screen space) until it reaches the disc or the pile
   stepFalling(dt) {
     const f = this.falling;
-    f.vy = Math.min(VMAX, f.vy + G * dt);
-    const dist = f.vy * dt, steps = Math.max(1, Math.ceil(dist / (BR * .5)));
-    const ca = Math.cos(this.angle), sa = Math.sin(this.angle);
-    for (let s = 0; s < steps; s++) {
-      f.y += dist / steps;
-      const y = f.y;
-      // core
-      if (Math.abs(y) < CORE + BR) { this.stickAt(0, y < 0 ? -(CORE + BR) : CORE + BR); return; }
-      let hit = null, hd = 1e9;
-      for (let i = 0; i < this.balls.length; i++) {
-        const b = this.balls[i];
+    f.vy = Math.min(FALL_VMAX, f.vy + FALL_G * dt);
+    f.y += f.vy * dt;
+    let enter = -f.y < RING - BR;
+    if (!enter) {
+      const ca = Math.cos(this.angle), sa = Math.sin(this.angle), m = (2 * BR) ** 2;
+      for (const b of this.balls) {
         const wx = b.x * ca - b.y * sa, wy = b.x * sa + b.y * ca;
-        const dx = -wx, dy = y - wy, d2 = dx * dx + dy * dy;
-        if (d2 < 4 * BR * BR) {
-          if (b.k === K_BUB) { // pop bubble, keep falling
-            this.balls.splice(i, 1); i--;
-            this.burst(wx, wy, 'rgba(200,240,255,.9)', 8); Sound.bubble();
-            this.score += 5; this.addText(wx, wy, '+5');
-            this.needDetach = true;
-            continue;
-          }
-          if (d2 < hd) { hd = d2; hit = [wx, wy]; }
-        }
+        if (wx * wx + (f.y - wy) ** 2 < m) { enter = true; break; }
       }
-      if (hit) {
-        const dx = -hit[0], dy = y - hit[1], d = Math.sqrt(dx * dx + dy * dy) || 1;
-        this.stickAt(hit[0] + dx / d * BR * 2, hit[1] + dy / d * BR * 2);
-        return;
-      }
-      if (y > RING + 80) { this.falling = null; this.holdDelay = .1; return; }
     }
-  }
-  stickAt(px, py) {
+    if (!enter) return;
     const ca = Math.cos(this.angle), sa = Math.sin(this.angle);
-    const b = this.falling.b; this.falling = null;
-    b.x = px * ca + py * sa; b.y = -px * sa + py * ca; b.born = .3;
-    // relax overlaps a little
-    for (let it = 0; it < 4; it++) {
-      for (const o of this.balls) {
-        const dx = b.x - o.x, dy = b.y - o.y, d2 = dx * dx + dy * dy, m = BR * 2 * .96;
-        if (d2 < m * m && d2 > .01) { const d = Math.sqrt(d2), p = (m - d); b.x += dx / d * p; b.y += dy / d * p; }
-      }
-      const dc = Math.hypot(b.x, b.y), mc = CORE + BR;
-      if (dc < mc) { b.x *= mc / dc; b.y *= mc / dc; }
-    }
+    const b = f.b; this.falling = null;
+    b.x = f.y * sa; b.y = f.y * ca;          // world (0, y) → disc frame
+    b.vx = f.vy * sa; b.vy = f.vy * ca;
+    b.born = .5; b.mt = -1;
     this.balls.push(b);
-    Sound.stick();
-    this.resolve(b);
-    this.holdDelay = .15;
+    this.holdDelay = .3;
   }
-  adj(a, b) { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy < ADJ2; }
-  resolve(nb) {
-    let removedCount = 0, groupLen = 0;
-    if (nb.c >= 0) {
-      const group = [nb], seen = new Set([nb]);
-      for (let i = 0; i < group.length; i++) {
-        for (const o of this.balls) {
-          if (!seen.has(o) && o.c === nb.c && (o.k === K_N || o.k === K_NUM) && this.adj(group[i], o)) { seen.add(o); group.push(o); }
-        }
+  physics(dt) {
+    const B = this.balls, n = B.length, SUB = 4, h = dt / SUB;
+    const damp = Math.exp(-3.2 * h), D = 2 * BR, D2 = D * D, mc = CORE + BR;
+    for (let s = 0; s < SUB; s++) {
+      for (const b of B) {
+        const d = Math.hypot(b.x, b.y) || 1;
+        b.vx = (b.vx - b.x / d * PULL * h) * damp;
+        b.vy = (b.vy - b.y / d * PULL * h) * damp;
+        b.x += b.vx * h; b.y += b.vy * h;
       }
-      if (group.length >= 5) {
-        groupLen = group.length;
-        const rem = new Set();
-        for (const g of group) { if (g.k === K_NUM && g.n > 1) { g.n--; g.born = .5; } else rem.add(g); }
-        for (const o of this.balls) if (o.k === K_STONE && group.some(g => this.adj(g, o))) rem.add(o);
-        let i = 0;
-        for (const r of rem) {
-          const [wx, wy] = this.world(r);
-          this.burst(wx, wy, r.c >= 0 ? PAL[r.c][0] : '#aab', 10);
-          Sound.pop(Math.min(i++, 10));
+      for (let it = 0; it < 2; it++) {
+        for (let i = 0; i < n; i++) {
+          const a = B[i];
+          for (let j = i + 1; j < n; j++) {
+            const c = B[j];
+            const dx = c.x - a.x, dy = c.y - a.y, d2 = dx * dx + dy * dy;
+            if (d2 >= D2) continue;
+            const d = Math.sqrt(d2) || .001, nx = dx / d, ny = dy / d, ov = (D - d) * .5;
+            a.x -= nx * ov; a.y -= ny * ov; c.x += nx * ov; c.y += ny * ov;
+            const rv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
+            if (rv < 0) {
+              const j2 = rv * .55;
+              a.vx += nx * j2; a.vy += ny * j2; c.vx -= nx * j2; c.vy -= ny * j2;
+              if (rv < -260) { a.hit = c.hit = .12; }
+            }
+            // contact friction: damp relative sliding so piles settle
+            const tx = -ny, ty = nx, tv = (c.vx - a.vx) * tx + (c.vy - a.vy) * ty, fr = tv * .04;
+            a.vx += tx * fr; a.vy += ty * fr; c.vx -= tx * fr; c.vy -= ty * fr;
+          }
         }
-        this.balls = this.balls.filter(b => !rem.has(b));
-        removedCount = rem.size;
-        const mult = 1 + (group.length - 5) * .5;
-        const pts = Math.round(removedCount * 10 * mult);
-        this.score += pts;
-        const [cx, cy] = this.world(nb);
-        this.addText(cx, cy, '+' + pts + (group.length >= 7 ? '  WOW!' : ''));
-        this.cleared += removedCount;
-        if (navigator.vibrate) navigator.vibrate(25);
+        for (const b of B) {
+          const d = Math.hypot(b.x, b.y);
+          if (d < mc) {
+            const k = d > .001 ? mc / d : 1;
+            if (d <= .001) { b.x = 0; b.y = -mc; } else { b.x *= k; b.y *= k; }
+            const nx = b.x / mc, ny = b.y / mc, vn = b.vx * nx + b.vy * ny;
+            if (vn < 0) { b.vx -= nx * vn * 1.1; b.vy -= ny * vn * 1.1; if (vn < -260) b.hit = .12; }
+          }
+        }
       }
     }
-    let dropped = 0;
-    if (removedCount || this.needDetach) dropped = this.detach();
-    this.needDetach = false;
-    if (dropped) { this.score += dropped * 20; this.cleared += dropped; this.addText(0, -RING * .55, `+${dropped * 20} spadło ${dropped}!`); }
-
-    if (this.mode === 'vs' && removedCount) {
-      let atk = (groupLen >= 6 ? groupLen - 5 : 0) + Math.floor(dropped / 2);
+  }
+  touching(a, b) { const dx = a.x - b.x, dy = a.y - b.y, m = 2 * BR * ADJ_TOL; return dx * dx + dy * dy < m * m; }
+  groups() {
+    const B = this.balls, seen = new Set(), out = [];
+    for (const s of B) {
+      if (s.k !== K_N || seen.has(s)) continue;
+      const g = [s]; seen.add(s);
+      for (let i = 0; i < g.length; i++) for (const o of B) {
+        if (o.k === K_N && o.c === s.c && !seen.has(o) && this.touching(g[i], o)) { seen.add(o); g.push(o); }
+      }
+      out.push(g);
+    }
+    return out;
+  }
+  // groups of 5+ glow for MATCH_T seconds; same-coloured balls that touch the group
+  // meanwhile join it (and pop with it). Then the whole group pops at once.
+  matches(dt) {
+    const toPop = [];
+    for (const g of this.groups()) {
+      if (g.length < 5) { for (const b of g) b.mt = -1; continue; }
+      let t = -1, fresh = false;
+      for (const b of g) { if (b.mt > 0) t = Math.max(t, b.mt); else fresh = true; }
+      if (t < 0) { t = MATCH_T; Sound.match(g.length); }
+      else if (fresh) { t = Math.min(MATCH_T, t + .2); Sound.match(g.length); }
+      t -= dt;
+      for (const b of g) b.mt = Math.max(.0001, t);
+      if (t <= 0) toPop.push(g);
+    }
+    for (const g of toPop) this.pop(g);
+  }
+  pop(g) {
+    const set = new Set(g);
+    this.chain = this.chainT > 0 ? this.chain + 1 : 1; this.chainT = 1.8;
+    let i = 0;
+    for (const b of g) { const [wx, wy] = this.world(b); this.burst(wx, wy, PAL[b.c][0], 9); Sound.pop(Math.min(i++, 10)); }
+    // black numbered balls next to the popped group lose one point; at 0 they pop too
+    let blacks = 0;
+    for (const o of this.balls) {
+      if (o.k !== K_BLACK || set.has(o)) continue;
+      if (g.some(b => this.touching(b, o))) {
+        o.n--; o.born = .4;
+        if (o.n <= 0) { set.add(o); blacks++; const [wx, wy] = this.world(o); this.burst(wx, wy, '#9aa0b0', 10); }
+      }
+    }
+    this.balls = this.balls.filter(b => !set.has(b));
+    const size = g.length;
+    const pts = Math.round(size * 10 * (1 + (size - 5) * .5) * this.chain) + blacks * 15;
+    this.score += pts;
+    let cx = 0, cy = 0; for (const b of g) { const [wx, wy] = this.world(b); cx += wx / size; cy += wy / size; }
+    this.addText(cx, cy, '+' + pts + (this.chain > 1 ? `  ×${this.chain}` : ''));
+    this.cleared += size;
+    if (navigator.vibrate) { try { navigator.vibrate(25); } catch (e) {} }
+    if (this.mode === 'vs') {
+      let atk = Math.max(0, size - 5) + (this.chain - 1) * 2;
       const cancel = Math.min(atk, this.pendingGarbage); this.pendingGarbage -= cancel; atk -= cancel;
-      if (atk > 0 && this.onAttack) { this.onAttack(atk); this.addText(0, -RING * .35, `⚔ atak ×${atk}`); }
-    }
-    if (this.mode === 'solo') {
+      if (atk > 0 && this.onAttack) { this.onAttack(atk); this.addText(cx, cy + 28, `⚔ ×${atk}`); }
+    } else {
       const p = this.params();
       if (this.cleared >= p.target) {
         this.level++; this.cleared = 0; this.score += 100 * this.level;
@@ -282,62 +310,48 @@ class Board {
       }
     }
   }
-  detach() {
-    const anchored = new Set(), list = [];
-    const lim = (CORE + BR + 3) ** 2;
-    for (const b of this.balls) if (b.x * b.x + b.y * b.y < lim) { anchored.add(b); list.push(b); }
-    for (let i = 0; i < list.length; i++) for (const o of this.balls) if (!anchored.has(o) && this.adj(list[i], o)) { anchored.add(o); list.push(o); }
-    const loose = this.balls.filter(b => !anchored.has(b));
-    if (!loose.length) return 0;
-    for (const b of loose) {
-      const [wx, wy] = this.world(b);
-      this.fallers.push({ x: wx, y: wy, vx: -wy * this.av * .5 + (Math.random() - .5) * 80, vy: wx * this.av * .5 - 60 - Math.random() * 80, b, rot: 0, vr: (Math.random() - .5) * 8 });
-    }
-    this.balls = this.balls.filter(b => anchored.has(b));
-    return loose.filter(b => b.k !== K_BUB).length;
-  }
   burst(x, y, col, n) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 7, sp = 80 + Math.random() * 220;
-      this.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: .5 + Math.random() * .3, col, r: 2 + Math.random() * 4 });
+      this.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: .5 + Math.random() * .3, col, r: 2.5 + Math.random() * 5 });
     }
     this.parts.push({ x, y, ring: true, life: .35, col, r: BR });
   }
-  addText(x, y, t) { this.texts.push({ x, y, t, life: 1.1 }); }
+  addText(x, y, t) { this.texts.push({ x, y, t, life: 1.2 }); }
   updateFx(dt) {
-    for (const p of this.parts) { p.life -= dt; if (!p.ring) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.vx *= .98; } else p.r += 120 * dt; }
+    for (const p of this.parts) { p.life -= dt; if (!p.ring) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.vx *= .98; } else p.r += 130 * dt; }
     this.parts = this.parts.filter(p => p.life > 0);
-    for (const f of this.fallers) { f.vy += 1500 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; }
-    this.fallers = this.fallers.filter(f => f.y < RING + 400);
     for (const t of this.texts) { t.life -= dt; t.y -= 40 * dt; }
     this.texts = this.texts.filter(t => t.life > 0);
   }
   snapshot() {
     const a = [];
-    for (const b of this.balls) a.push(Math.round(b.x), Math.round(b.y), b.c, b.k, b.n);
+    for (const b of this.balls) a.push(b.id, Math.round(b.x), Math.round(b.y), b.c, b.k, b.n, b.mt > 0 ? Math.ceil(b.mt * 10) : 0);
     const enc = b => b ? [b.c, b.k, b.n, b.g ? 1 : 0] : null;
     return {
-      t: 's', a, an: +this.angle.toFixed(3), h: enc(this.holding), q: this.queue.slice(0, 2).map(enc),
+      t: 's', a, an: +this.angle.toFixed(3), h: enc(this.holding), q: this.queue.slice(0, QLEN).map(enc),
       f: this.falling ? [Math.round(this.falling.y), ...enc(this.falling.b)] : null,
       o: this.outCount, sc: this.score, pg: this.pendingGarbage, df: +this.dropFrac.toFixed(2), ot: +this.overT.toFixed(2),
     };
   }
 }
 
-// Opponent view built from network snapshots
+// Opponent view built from network snapshots (positions are smoothed in step())
 function remoteFromSnap(m, prev) {
   const dec = e => e ? { c: e[0], k: e[1], n: e[2], g: !!e[3] } : null;
+  const old = new Map(); if (prev) for (const b of prev.balls) old.set(b.id, b);
   const balls = [];
-  for (let i = 0; i < m.a.length; i += 5) {
-    const b = { x: m.a[i], y: m.a[i + 1], c: m.a[i + 2], k: m.a[i + 3], n: m.a[i + 4], born: 1 };
-    b.out = b.x * b.x + b.y * b.y > (RING - BR * .3) ** 2; balls.push(b);
+  for (let i = 0; i < m.a.length; i += 7) {
+    const id = m.a[i], tx = m.a[i + 1], ty = m.a[i + 2], o = old.get(id);
+    const b = { id, tx, ty, x: o ? o.x : tx, y: o ? o.y : ty, c: m.a[i + 3], k: m.a[i + 4], n: m.a[i + 5], mt: m.a[i + 6] ? m.a[i + 6] / 10 : -1, born: 1 };
+    b.out = tx * tx + ty * ty > (RING - BR * .4) ** 2; balls.push(b);
   }
   return {
     balls, angle: prev ? prev.angle : m.an, targetAngle: m.an,
     holding: dec(m.h), queue: (m.q || []).map(dec),
     falling: m.f ? { y: m.f[0], b: dec(m.f.slice(1)) } : null,
     outCount: m.o, score: m.sc, pendingGarbage: m.pg, dropFrac: m.df, overT: m.ot,
-    parts: [], fallers: [], texts: [], mode: 'vs', flash: 0,
+    parts: [], texts: [], mode: 'vs', flash: 0,
   };
 }
 
@@ -355,122 +369,145 @@ function drawSprite(spr, x, y, r) { ctx.drawImage(spr, x - r, y - r, r * 2, r * 
 
 function drawBoard(b, cx, cy, s, opts = {}) {
   const now = performance.now() / 1000;
+  const rim = opts.mini ? ['#3d6bd6', '#1d3a85'] : ['#e0556f', '#8f1f39'];
   ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
   const danger = Math.min(1, b.outCount / OUT_LIMIT);
-  // field
-  const bg = ctx.createRadialGradient(0, 0, CORE, 0, 0, RING);
-  bg.addColorStop(0, '#222a5c'); bg.addColorStop(1, '#141a3d');
-  ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, RING, 0, 7); ctx.fill();
-  // rotating decoration
-  ctx.save(); ctx.rotate(b.angle);
-  ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 2;
-  for (let r = CORE + 40; r < RING; r += 40) { ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); }
-  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 3;
-  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (RING - 12), Math.sin(a) * (RING - 12)); ctx.lineTo(Math.cos(a) * (RING - 4), Math.sin(a) * (RING - 4)); ctx.stroke(); }
-  ctx.restore();
-  // ring
+  // rim band (balls whose centre is out here are "sticking out")
   const pulse = b.overT > 0 ? (Math.sin(now * 18) * .5 + .5) : 0;
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = b.overT > 0 ? `rgb(255,${60 + 80 * (1 - pulse)},${80 * (1 - pulse)})` : danger > .6 ? '#ff9b3d' : '#3db8ff';
-  if (b.flash > 0) ctx.strokeStyle = '#ffd23f';
-  ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 16;
-  ctx.beginPath(); ctx.arc(0, 0, RING, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
+  const rg = ctx.createRadialGradient(0, 0, RING, 0, 0, RING + BAND);
+  rg.addColorStop(0, b.overT > 0 ? `rgb(255,${70 + 90 * pulse},${70 + 90 * pulse})` : rim[0]); rg.addColorStop(1, rim[1]);
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(0, 0, RING + BAND, 0, 7); ctx.fill();
+  // play disc
+  const bg = ctx.createRadialGradient(-60, -80, 20, 0, 0, RING);
+  bg.addColorStop(0, '#5a6078'); bg.addColorStop(1, '#2a2e3e');
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, RING, 0, 7); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = b.flash > 0 ? '#ffd23f' : danger > .6 ? '#ffb04a' : 'rgba(255,255,255,.35)';
+  ctx.stroke();
+  // rotating decoration: grooves + arrows on the rim
+  ctx.save(); ctx.rotate(b.angle);
+  ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 2;
+  for (let r = CORE + 34; r < RING; r += 34) { ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,255,255,.45)';
+  for (let i = 0; i < 4; i++) {
+    ctx.save(); ctx.rotate(i * Math.PI / 2);
+    ctx.beginPath(); ctx.moveTo(-9, -RING - 6); ctx.lineTo(9, -RING - 6); ctx.lineTo(0, -RING - 20); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  const ca = Math.cos(b.angle), sa = Math.sin(b.angle);
+  const W2 = o => [o.x * ca - o.y * sa, o.x * sa + o.y * ca];
   // drop guide
   if (!opts.mini && b.holding && !b.falling) {
-    const ca = Math.cos(b.angle), sa = Math.sin(b.angle);
     let hy = -(CORE + BR);
     for (const o of b.balls) {
-      if (o.k === K_BUB) continue;
-      const wx = o.x * ca - o.y * sa, wy = o.x * sa + o.y * ca;
+      const [wx, wy] = W2(o);
       if (Math.abs(wx) < BR * 2) { const y = wy - Math.sqrt(4 * BR * BR - wx * wx); if (y < hy) hy = y; }
     }
-    ctx.setLineDash([6, 8]); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, SPAWN_Y + BR + 4); ctx.lineTo(0, hy); ctx.stroke(); ctx.setLineDash([]);
-    ctx.globalAlpha = .3; drawSprite(sprOf(b.holding), 0, hy, BR); ctx.globalAlpha = 1;
+    ctx.setLineDash([7, 9]); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0, SPAWN_Y + BR + 6); ctx.lineTo(0, hy); ctx.stroke(); ctx.setLineDash([]);
   }
-  // balls
-  const ca = Math.cos(b.angle), sa = Math.sin(b.angle);
-  for (const o of b.balls) {
-    const wx = o.x * ca - o.y * sa, wy = o.x * sa + o.y * ca;
-    const sc = o.born < 1 ? 1 + Math.sin(o.born * Math.PI) * .25 : 1;
-    drawBall(o, wx, wy, BR * sc);
-    if (o.out) {
-      ctx.setLineDash([4, 4]); ctx.lineWidth = 2.5; ctx.strokeStyle = b.overT > 0 ? '#ff4040' : 'rgba(255,255,255,.85)';
-      ctx.beginPath(); ctx.arc(wx, wy, BR + 3, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    }
-  }
-  // core
+  // hub
   ctx.save(); ctx.rotate(b.angle);
-  const cg = ctx.createRadialGradient(-12, -14, 4, 0, 0, CORE);
-  cg.addColorStop(0, '#fff6c8'); cg.addColorStop(.25, '#ffd23f'); cg.addColorStop(1, '#c27a00');
-  ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, CORE, 0, 7); ctx.fill();
-  ctx.strokeStyle = 'rgba(120,70,0,.5)'; ctx.lineWidth = 3;
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * CORE * .72, Math.sin(a) * CORE * .72); ctx.lineTo(Math.cos(a) * CORE * .95, Math.sin(a) * CORE * .95); ctx.stroke(); }
+  ctx.fillStyle = '#1b1e2a'; ctx.beginPath(); ctx.arc(0, 0, CORE, 0, 7); ctx.fill();
+  const cg = ctx.createRadialGradient(-14, -16, 4, 0, 0, CORE - 10);
+  cg.addColorStop(0, '#ffe9a0'); cg.addColorStop(.3, '#ffc93f'); cg.addColorStop(1, '#b86e00');
+  ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, CORE - 10, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ctx.beginPath(); ctx.arc(0, 0, CORE - 5, a + .1, a + .6); ctx.stroke(); }
   ctx.restore();
   ctx.fillStyle = '#4a2c00'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (b.mode === 'solo') {
     const left = Math.max(0, b.params().target - b.cleared);
-    ctx.font = '900 34px system-ui, sans-serif'; ctx.fillText(left, 0, -3);
-    ctx.font = '700 10px system-ui, sans-serif'; ctx.fillText('DO CELU', 0, 20);
+    ctx.font = '900 40px system-ui, sans-serif'; ctx.fillText(left, 0, -5);
+    ctx.font = '800 11px system-ui, sans-serif'; ctx.fillText('DO CELU', 0, 22);
   } else {
-    ctx.font = '900 22px system-ui, sans-serif'; ctx.fillText(b.score, 0, -2);
-    ctx.font = '700 10px system-ui, sans-serif'; ctx.fillText('PKT', 0, 18);
+    ctx.font = '900 26px system-ui, sans-serif'; ctx.fillText(b.score, 0, -3);
+    ctx.font = '800 11px system-ui, sans-serif'; ctx.fillText('PKT', 0, 20);
   }
-  // chute + holding ball
-  ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 2;
-  roundRect(-24, SPAWN_Y - 24, 140, 48, 16); ctx.fill(); ctx.stroke();
+  const pos = b.balls.map(W2);
+  // balls
+  for (let i = 0; i < b.balls.length; i++) {
+    const o = b.balls[i], [wx, wy] = pos[i];
+    let sc = o.born < 1 ? 1 + Math.sin(o.born * Math.PI) * .18 : 1;
+    if (o.mt > 0) {
+      const ph = Math.sin(now * (o.mt < .35 ? 40 : 16)) * .5 + .5;
+      sc *= 1.04 + ph * .07;
+      ctx.fillStyle = `rgba(255,255,255,${.25 + ph * .35})`;
+      ctx.beginPath(); ctx.arc(wx, wy, BR * 1.38, 0, 7); ctx.fill();
+    }
+    drawBall(o, wx, wy, BR * sc);
+    if (o.mt > 0 && o.mt < .35) { ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(wx, wy, BR * sc, 0, 7); ctx.fill(); }
+    if (o.out) {
+      ctx.setLineDash([5, 5]); ctx.lineWidth = 3; ctx.strokeStyle = b.overT > 0 ? '#ff3030' : '#fff';
+      ctx.beginPath(); ctx.arc(wx, wy, BR + 4, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  // link lines between touching balls of the same colour
+    ctx.lineCap = 'round';
+  for (let i = 0; i < b.balls.length; i++) {
+    const p = b.balls[i]; if (p.k !== K_N) continue;
+    for (let j = i + 1; j < b.balls.length; j++) {
+      const q = b.balls[j]; if (q.k !== K_N || q.c !== p.c) continue;
+      const dx = p.x - q.x, dy = p.y - q.y, m = 2 * BR * ADJ_TOL;
+      if (dx * dx + dy * dy > m * m) continue;
+      const glow = p.mt > 0 && q.mt > 0;
+      ctx.strokeStyle = glow ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.55)'; ctx.lineWidth = glow ? 5 : 3;
+      const ax = pos[i][0], ay = pos[i][1], bx = pos[j][0], by = pos[j][1], u = .22;
+      ctx.beginPath(); ctx.moveTo(ax + (bx - ax) * u, ay + (by - ay) * u); ctx.lineTo(bx - (bx - ax) * u, by - (by - ay) * u); ctx.stroke();
+    }
+  }
+  ctx.lineCap = 'butt';
+  // conveyor with the upcoming balls
+  ctx.fillStyle = '#2b2f3d'; ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2;
+  roundRect(-BR - 12, SPAWN_Y - BR - 10, 2 * BR + 24 + QLEN * 31, 2 * BR + 20, 18); ctx.fill(); ctx.stroke();
+  (b.queue || []).slice(0, QLEN).forEach((q, i) => { if (q) drawBall(q, BR + 24 + i * 31, SPAWN_Y, 13); });
   if (b.holding) {
     const fr = b.dropFrac;
-    if (b.holding.g) { ctx.fillStyle = 'rgba(255,60,60,.35)'; ctx.beginPath(); ctx.arc(0, SPAWN_Y, BR + 8, 0, 7); ctx.fill(); }
+    if (b.holding.g) { ctx.fillStyle = 'rgba(255,60,60,.4)'; ctx.beginPath(); ctx.arc(0, SPAWN_Y, BR + 9, 0, 7); ctx.fill(); }
     drawBall(b.holding, 0, SPAWN_Y, BR);
-    ctx.strokeStyle = fr < .3 ? '#ff5a5a' : '#ffd23f'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.strokeStyle = fr < .3 ? '#ff5a5a' : '#ffd23f'; ctx.lineWidth = 4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(0, SPAWN_Y, BR + 5, -Math.PI / 2, -Math.PI / 2 + fr * Math.PI * 2); ctx.stroke(); ctx.lineCap = 'butt';
   }
-  (b.queue || []).slice(0, 2).forEach((q, i) => { if (!q) return; ctx.globalAlpha = i ? .5 : .8; drawBall(q, 46 + i * 34, SPAWN_Y, BR * .8); ctx.globalAlpha = 1; });
   if (b.pendingGarbage > 0) {
-    ctx.fillStyle = '#ff5a5a'; ctx.font = '900 18px system-ui, sans-serif'; ctx.textAlign = 'right';
-    ctx.fillText('⚠ ' + b.pendingGarbage, -34, SPAWN_Y + 1); ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff5a5a'; ctx.font = '900 22px system-ui, sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText('⚠ ' + b.pendingGarbage, -BR - 20, SPAWN_Y + 1); ctx.textAlign = 'center';
   }
-  // falling ball
   if (b.falling && b.falling.b) drawBall(b.falling.b, 0, b.falling.y, BR);
-  // fallers
-  for (const f of b.fallers) drawBall(f.b, f.x, f.y, BR);
-  // particles
+  // particles & texts
   for (const p of b.parts) {
     ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
-    if (p.ring) { ctx.strokeStyle = p.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.stroke(); }
+    if (p.ring) { ctx.strokeStyle = p.col; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.stroke(); }
     else { ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
   }
   ctx.globalAlpha = 1;
   for (const t of b.texts) {
     ctx.globalAlpha = Math.min(1, t.life * 2);
-    ctx.font = '900 20px system-ui, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.fillStyle = '#fff';
+    ctx.font = '900 24px system-ui, sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.fillStyle = '#fff';
     ctx.strokeText(t.t, t.x, t.y); ctx.fillText(t.t, t.x, t.y);
   }
   ctx.globalAlpha = 1;
-  // out pips
-  const py = RING + 22;
+  // overflow pips
+  const py = RING + BAND + 20;
   for (let i = 0; i < OUT_LIMIT; i++) {
-    const x = (i - (OUT_LIMIT - 1) / 2) * 20;
+    const x = (i - (OUT_LIMIT - 1) / 2) * 22;
     ctx.fillStyle = i < b.outCount ? (b.overT > 0 ? '#ff4040' : '#ff9b3d') : 'rgba(255,255,255,.15)';
-    ctx.beginPath(); ctx.arc(x, py, 6, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, py, 7, 0, 7); ctx.fill();
   }
   if (b.overT > 0) {
-    ctx.fillStyle = '#ff4040'; ctx.font = '900 16px system-ui, sans-serif';
-    ctx.fillText('UWAGA! ' + Math.max(0, OUT_GRACE - b.overT).toFixed(1) + 's', 0, py + 22);
+    ctx.fillStyle = '#ff4040'; ctx.font = '900 18px system-ui, sans-serif';
+    ctx.fillText('UWAGA! ' + Math.max(0, OUT_GRACE - b.overT).toFixed(1) + 's', 0, py + 24);
   }
   if (opts.label) {
-    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '800 20px system-ui, sans-serif';
-    ctx.fillText(opts.label, -RING + 30, SPAWN_Y);
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '800 24px system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(opts.label, -RING - BAND, -RING - BAND - 4); ctx.textAlign = 'center';
   }
   ctx.restore();
 }
 function drawBall(o, x, y, r) {
   drawSprite(sprOf(o), x, y, r);
-  if (o.k === K_NUM && o.n > 1) {
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 3;
-    ctx.font = `900 ${Math.round(r * 1.3)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.strokeText(o.n, x, y + 1); ctx.fillText(o.n, x, y + 1);
+  if (o.k === K_BLACK) {
+    ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(r * 1.15)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.n, x, y + 1);
   }
 }
 function roundRect(x, y, w, h, r) {
@@ -848,6 +885,7 @@ function step(dt, now) {
   if (opp && opp.targetAngle !== undefined) {
     let d = opp.targetAngle - opp.angle; opp.angle += d * Math.min(1, dt * 15);
   }
+  if (opp) { const k = Math.min(1, dt * 12); for (const b of opp.balls) if (b.tx !== undefined) { b.x += (b.tx - b.x) * k; b.y += (b.ty - b.y) * k; } }
   Net.tick(dt);
   if (me) { $('scoreTxt').textContent = me.score; $('levelTxt').textContent = me.level; }
   render(now / 1000);
