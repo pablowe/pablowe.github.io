@@ -1,8 +1,9 @@
 // Offline cache for /kukirin/. Bump VERSION when the list of precached files changes.
-const VERSION = 'kukirin-v1';
+const VERSION = 'kukirin-v2';
 const PRECACHE = [
   '/kukirin/',
   '/kukirin/game.js',
+  '/kukirin/leaderboard.js',
   '/kukirin/style.css',
   '/kukirin/manifest.webmanifest',
   '/kukirin/assets/barrel.png',

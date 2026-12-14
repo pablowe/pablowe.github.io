@@ -124,3 +124,26 @@ button.ghost.install { font-size: 15px; padding: 7px 18px; margin-top: 2px; }
 .ico { width: 22px; height: 22px; vertical-align: -5px; color: #1f7ae0; margin-left: 2px; }
 .key { display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 6px; background: #ece4d6; text-align: center; }
 .qr { width: 220px; max-width: 70%; image-rendering: pixelated; margin-top: 8px; border-radius: 10px; }
+
+/* ---------- leaderboard ---------- */
+#over { gap: 8px; overflow-y: auto; justify-content: safe center; }
+.lb-over { width: 100%; max-width: 320px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.lb-form { display: flex; gap: 6px; width: 100%; }
+.lb-form.done { display: none; }
+#lbName { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 9px 12px; border-radius: 12px; border: 2px solid #fff8;
+  background: rgba(0,0,0,.35); color: #fff; user-select: text; -webkit-user-select: text; touch-action: manipulation; }
+#lbName::placeholder { color: #fffa; }
+.lb-save { font: inherit; font-size: 17px; font-weight: 900; color: #fff; border: 2px solid #fff; border-radius: 12px; padding: 8px 16px;
+  background: linear-gradient(#7ccf4a, #3d8a26); box-shadow: 0 3px 0 #1f5a14; }
+.lb-save:disabled { opacity: .6; }
+.lb-status { margin: 0; min-height: 1.2em; font-size: 14px; color: #b8ff8a; }
+.lb-list { list-style: none; margin: 0; padding: 6px 10px; width: 100%; background: rgba(0,0,0,.35); border-radius: 12px; text-align: left; }
+.lb-list li { display: flex; gap: 8px; padding: 3px 2px; font-size: 16px; }
+.lb-list li.me { color: #ffd84a; font-weight: 900; }
+.lb-list .lb-pos { min-width: 28px; opacity: .8; }
+.lb-list .lb-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-list .lb-empty, .lb-list .lb-gap { justify-content: center; opacity: .75; font-size: 14px; }
+.lb-link { font: inherit; font-size: 15px; color: #fff; background: none; border: 0; text-decoration: underline; padding: 2px; }
+#ranking { z-index: 6; }
+.lb-full { max-width: 360px; max-height: 62vh; overflow-y: auto; touch-action: pan-y; }
+#ranking { background: rgba(10,20,15,.94); }

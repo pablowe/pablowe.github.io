@@ -50,6 +50,7 @@
       </div>
       <button class="big" id="startBtn">JEDZIEMY!</button>
       <p class="best">Rekord: <span id="bestMenu">0</span></p>
+      <button class="ghost hidden" id="lbMenuBtn">🏆 Ranking</button>
       <button class="ghost install hidden" id="installBtn">📲 Zainstaluj grę na telefonie</button>
     </div>
   </div>
@@ -69,8 +70,23 @@
       <div><span>Oplute brokuły</span><b id="oBoys">0</b></div>
     </div>
     <p class="best" id="oBest"></p>
+    <div id="lbOver" class="lb-over hidden">
+      <div id="lbForm" class="lb-form">
+        <input id="lbName" type="text" maxlength="16" placeholder="Twoje imię" autocomplete="nickname" enterkeyhint="done">
+        <button id="lbSave" class="lb-save">Zapisz</button>
+      </div>
+      <p id="lbStatus" class="lb-status"></p>
+      <ol id="lbOverList" class="lb-list"></ol>
+      <button class="lb-link" id="lbOverBtn">Cały ranking 🏆</button>
+    </div>
     <button class="big" id="againBtn">Jeszcze raz</button>
     <button class="ghost" id="menuBtn">Menu</button>
+  </div>
+
+  <div id="ranking" class="screen hidden">
+    <h2>🏆 Ranking</h2>
+    <ol id="lbFullList" class="lb-list lb-full"></ol>
+    <button class="big" id="lbClose">Wróć</button>
   </div>
 
   <div id="loading" class="screen"><p>Ładowanie…</p></div>
@@ -83,6 +99,7 @@
   </div>
 </div>
 <script src="game.js"></script>
+<script src="leaderboard.js"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

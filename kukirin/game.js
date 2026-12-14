@@ -976,6 +976,7 @@
     $('oBoys').textContent = G.boys;
     $('oBest').textContent = 'Rekord: ' + best;
     show(ui.pluj, false); show(ui.over, true);
+    window.dispatchEvent(new CustomEvent('kukirin:over', { detail: { score: s } }));
   }
 
   $('startBtn').addEventListener('click', startIntro);
@@ -1042,7 +1043,7 @@
   };
   cv.addEventListener('pointerup', endTouch);
   cv.addEventListener('pointercancel', () => { tp = null; });
-  document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.lb-full, #over'))) e.preventDefault(); }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault());
 
   window.addEventListener('keydown', e => {
