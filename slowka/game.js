@@ -155,26 +155,144 @@ function chip(p, isVip) {
   return `<div class="pchip${p.on ? '' : ' off'}" style="--c:${p.col}">${isVip ? '<span class="crown">👑</span>' : ''}<span class="av">${p.av}</span><span>${esc(p.name)}</span></div>`;
 }
 
+// ═════════════════════════ SHARED SHOWS (summary + podium) ═════════════════════════
+// Used by the TV and, in "no TV" mode, by every phone. Input is plain data from the host:
+// sum = { rd, rds, last, g, n, total, words:[[w, base, uniq, [pids]]], best, missed:[w], prev:{pid}, rp:{pid} }
+// pl  = [{ i, n, a, c, s, o }] (state broadcast player list)
+const Show = {
+  timers: [], tok: 0, done: false,
+  clear() { this.timers.forEach(clearTimeout); this.timers = []; this.tok++; $('spot').classList.add('hidden'); },
+  later(fn, ms) { const tk = this.tok; this.timers.push(setTimeout(() => { if (tk === this.tok) fn(); }, ms)); },
+
+  summary(sum, pl, o) {
+    this.clear(); this.done = false;
+    const P = new Map(pl.map(p => [p.i, p]));
+    show('hSum');
+    $('sumTitle').textContent = o.me ? `Runda ${sum.rd} z ${sum.rds}` : `Runda ${sum.rd} z ${sum.rds} – podsumowanie`;
+    $('sumStats').textContent = `Znalezione słowa: ${sum.words.length} z ${sum.total} możliwych`;
+    $('nextBtn').classList.add('hidden'); $('nextHint').classList.add('hidden');
+    $('nextBtn').onclick = o.onNext;
+    $('nextBtn').textContent = sum.last ? 'Wyniki końcowe 🏆' : 'Następna runda ▶';
+    $('missed').classList.add('hidden');
+    $('board').innerHTML = ''; $('board').style.height = '';
+    const wall = $('wall'); wall.innerHTML = '';
+    const words = sum.words.map(([w, base, uniq, pids]) => ({ w, base, uniq, pids, val: uniq ? base * 2 : base }));
+    const order = words.sort((a, b) => a.val - b.val || a.w.length - b.w.length || (a.uniq - b.uniq));
+    const step = Math.max(70, Math.min(350, 9000 / Math.max(1, order.length)));
+    let i = 0;
+    const addTile = () => {
+      if (i >= order.length) return this.later(() => this.spotlight(sum, P, o), 600);
+      const x = order[i++];
+      const el = document.createElement('div');
+      el.className = `wtile l${[...x.w].length}${x.uniq ? ' uniq' : ''}${o.me && x.pids.includes(o.me) ? ' mine' : ''}`;
+      el.innerHTML = `<span class="w">${esc(up(x.w))}</span><span class="meta"><span class="avs">${x.pids.map(pid => { const p = P.get(pid); return p ? `<span style="--c:${p.c}">${p.a}</span>` : ''; }).join('')}</span><span class="p">+${x.val}</span></span>${x.uniq ? '<span class="u">UNIKAT ×2</span>' : ''}`;
+      wall.appendChild(el);
+      if (x.uniq) Snd.uniq(); else Snd.tick(i);
+      // keep the newest tiles visible if the wall overflows
+      while (wall.scrollHeight > wall.clientHeight + 4 && wall.children.length > 1) wall.firstChild.remove();
+      this.later(addTile, step);
+    };
+    if (!order.length) { wall.innerHTML = '<div class="hint">Nikt nic nie znalazł… 🙈</div>'; this.later(() => this.board(sum, pl, o), 1200); }
+    else this.later(addTile, 600);
+  },
+
+  spotlight(sum, P, o) {
+    const best = sum.best;
+    if (!best) return this.board(sum, [...P.values()], o);
+    renderGrid($('spotGrid'), [...sum.g], sum.n);
+    $('spotWord').innerHTML = ''; $('spotWho').innerHTML = '';
+    $('spot').classList.remove('hidden');
+    const tiles = $('spotGrid').children, chars = [...best.w];
+    best.path.forEach((ix, k) => this.later(() => {
+      tiles[ix].classList.add('lit');
+      const s = document.createElement('span'); s.textContent = up(chars[k]); $('spotWord').appendChild(s);
+      Snd.tone(500 + k * 60, .12, 'triangle', .1);
+    }, 500 + k * 280));
+    this.later(() => {
+      const names = best.pids.map(pid => { const p = P.get(pid); return p ? `${p.a} <b>${esc(p.n)}</b>` : ''; }).join(', ');
+      $('spotWho').innerHTML = `${names} · +${best.val} pkt${best.uniq ? ' · UNIKAT!' : ''}`;
+      Snd.fanfare();
+    }, 600 + chars.length * 280);
+    this.later(() => { $('spot').classList.add('hidden'); this.board(sum, [...P.values()], o); }, 3200 + chars.length * 280);
+  },
+
+  board(sum, pl, o) {
+    if (sum.missed.length) {
+      $('missed').innerHTML = 'Nikt nie znalazł: ' + sum.missed.map(w => `<b>${esc(up(w))}</b>`).join(' ');
+      $('missed').classList.remove('hidden');
+    }
+    const board = $('board');
+    const rowH = 3.5; // em
+    const ps = pl.map((p, k) => ({ p, k, prev: sum.prev[p.i] || 0, rp: sum.rp[p.i] || 0 })).filter(x => x.p.i in sum.prev);
+    ps.forEach(x => { x.score = x.prev + x.rp; });
+    const byPrev = ps.slice().sort((a, b) => b.prev - a.prev || a.k - b.k);
+    const byNow = ps.slice().sort((a, b) => b.score - a.score || a.k - b.k);
+    board.innerHTML = ''; board.style.height = (ps.length * rowH) + 'em';
+    const rows = new Map();
+    byPrev.forEach((x, k) => {
+      const el = document.createElement('div');
+      el.className = 'brow' + (x.p.i === o.me ? ' me' : ''); el.style.setProperty('--c', x.p.c); el.style.top = (k * rowH) + 'em';
+      el.innerHTML = `<span class="rk">${k + 1}.</span><span class="av">${x.p.a}</span><span class="nm">${esc(x.p.n)}</span><span class="rp">+${x.rp}</span><span class="tot">${x.prev}</span>`;
+      board.appendChild(el); rows.set(x.p.i, el);
+      this.later(() => el.classList.add('in'), 80 * k);
+    });
+    this.later(() => {
+      rows.forEach(el => el.querySelector('.rp').classList.add('in'));
+      const t0 = performance.now(), tk = this.tok;
+      const anim = () => {
+        if (tk !== this.tok) return;
+        const k = Math.min(1, (performance.now() - t0) / 1200);
+        for (const x of ps) rows.get(x.p.i).querySelector('.tot').textContent = Math.round(x.prev + x.rp * k);
+        if (k < 1) requestAnimationFrame(anim);
+      };
+      anim(); Snd.uniq();
+    }, 800);
+    this.later(() => {
+      byNow.forEach((x, k) => { const el = rows.get(x.p.i); el.style.top = (k * rowH) + 'em'; el.querySelector('.rk').textContent = (k + 1) + '.'; el.classList.toggle('lead', k === 0); });
+      this.done = true;
+      if (o.tv) { $('nextBtn').classList.remove('hidden'); $('nextHint').classList.remove('hidden'); }
+      if (o.onDone) o.onDone();
+    }, 2300);
+  },
+
+  podium(pl, o) {
+    this.clear();
+    show('hFinal'); Snd.fanfare();
+    const ps = pl.slice().sort((a, b) => b.s - a.s);
+    const top = ps.slice(0, 3), place = [1, 0, 2], hs = [30, 21, 14]; // vh, by place
+    $('podium').innerHTML = place.filter(k => top[k]).map(k => {
+      const p = top[k];
+      return `<div class="pod${p.i === o.me ? ' me' : ''}" style="--c:${p.c};animation-delay:${(2 - k) * .5}s"><span class="av">${p.a}</span><span class="nm">${esc(p.n)}</span><span class="pts">${p.s} pkt</span><div class="bar" style="height:${hs[k]}vh">${k + 1}</div></div>`;
+    }).join('');
+    $('finalRest').innerHTML = ps.slice(3).map((p, k) => `<span>${k + 4}. ${p.a} ${esc(p.n)} – ${p.s}</span>`).join('');
+    $('againBtn').onclick = o.onAgain;
+    $('againBtn').classList.toggle('hidden', !o.tv);
+    $('againHint').classList.toggle('hidden', !o.tv);
+  },
+};
+
 // ═════════════════════════ HOST ═════════════════════════
 const Host = {
   code: '', phase: 'lobby', round: 0, rounds: 3, time: 90, size: 5,
   grid: [], sols: new Map(), endAt: 0, cdEnd: 0, players: new Map(), order: 0, vip: null,
-  found: new Map(), sum: null, lastB: 0, dirty: true, timeUpShown: false,
+  found: new Map(), sum: null, lastB: 0, dirty: true, timeUpShown: false, tv: true, local: false,
 
-  start() {
-    Snd.init();
+  // tv = true: this screen is the shared display. tv = false: headless host inside a player's phone
+  start(tv) {
+    this.tv = tv; this.local = !tv;
+    Snd.init(); keepAwake();
     this.code = sessionStorage.getItem('slowka-host');
     if (!this.code) { this.code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join(''); sessionStorage.setItem('slowka-host', this.code); }
     const saved = JSON.parse(localStorage.getItem('slowka-settings') || '{}');
     Object.assign(this, { rounds: saved.rounds || 3, time: saved.time || 90, size: saved.size || 5 });
     const base = location.origin + location.pathname.replace(/index\.html$/, '');
     const url = base + '?r=' + this.code;
-    $('roomCode').textContent = this.code;
+    this.url = url;
+    $('roomCode').textContent = $('pHostCode').textContent = this.code;
     $('joinUrl').textContent = base.replace(/^https?:\/\//, '').replace(/\/$/, '');
-    if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createImgTag(6, 0); }
+    if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = $('pQr').innerHTML = q.createImgTag(6, 0); }
     this.initSettings();
-    show('hLobby');
-    this.renderLobby();
+    if (tv) { show('hLobby'); this.renderLobby(); }
     Dict.load().then(() => {
       $('dictStatus').textContent = `Słownik gotowy ✓ (${Dict.words.length.toLocaleString('pl')} słów)`;
       $('dictStatus').className = 'status ok';
@@ -184,14 +302,12 @@ const Host = {
       $('dictStatus').textContent = 'Brak biblioteki sieciowej – sprawdź internet.';
     }
     $('startBtn').onclick = () => this.advance();
-    $('nextBtn').onclick = () => this.advance();
-    $('againBtn').onclick = () => this.advance();
     $('fsBtn').onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen && d.requestFullscreen()).catch?.(() => {}); };
     setInterval(() => this.tick(), 200);
   },
 
   initSettings() {
-    document.querySelectorAll('#hLobby .seg').forEach(seg => {
+    document.querySelectorAll('.seg').forEach(seg => {
       const k = seg.dataset.k;
       const btns = [...seg.querySelectorAll('button')];
       const sync = () => btns.forEach(b => b.classList.toggle('on', +(b.dataset.v || b.textContent) === this[k]));
@@ -216,7 +332,7 @@ const Host = {
       if (!p) {
         p = { pid, name, av, col: COLORS[this.order++ % COLORS.length], score: 0, prev: 0, words: new Map(), on: true, last: now(), seq: this.order };
         this.players.set(pid, p);
-        Snd.join();
+        if (this.tv) Snd.join();
         if (this.phase === 'play') this.feed(p, 'dołącza do gry!');
       }
       const changed = p.name !== name || p.av !== av || !p.on;
@@ -239,7 +355,11 @@ const Host = {
     if (nv !== this.vip) { this.vip = nv; this.dirty = true; }
   },
 
-  send(m) { Relay.pub(TOPIC + this.code + '/a', m); },
+  send(m) {
+    Relay.pub(TOPIC + this.code + '/a', m);
+    if (this.local) { const c = JSON.parse(JSON.stringify(m)); setTimeout(() => Player.recv(c)); } // loopback to this phone's player
+  },
+  plList() { return [...this.players.values()].map(p => ({ i: p.pid, n: p.name, a: p.av, c: p.col, s: p.score, o: p.on ? 1 : 0 })); },
 
   advance() {
     Snd.init();
@@ -254,7 +374,8 @@ const Host = {
     } else if (this.phase === 'final') {
       this.phase = 'lobby';
       for (const [pid, p] of this.players) if (!p.on) this.players.delete(pid);
-      show('hLobby'); this.renderLobby(); this.dirty = true;
+      if (this.tv) { show('hLobby'); this.renderLobby(); }
+      this.dirty = true;
     }
   },
 
@@ -265,7 +386,9 @@ const Host = {
     this.found = new Map();
     for (const p of this.players.values()) p.words = new Map();
     this.phase = 'countdown'; this.cdEnd = now() + 3600; this.timeUpShown = false;
-    clearTimeout(this.sumTimer);
+    this.dirty = true; this.lastCd = -1;
+    if (!this.tv) return;
+    Show.clear();
     $('cdRound').textContent = `Runda ${this.round} z ${this.rounds}`;
     $('cd').classList.remove('hidden');
     renderGrid($('hGrid'), this.grid, this.n);
@@ -273,30 +396,31 @@ const Host = {
     $('hTimeUp').classList.add('hidden');
     $('feed').innerHTML = '';
     show('hGame'); this.renderLive();
-    this.dirty = true; this.lastCd = -1;
   },
 
   tick() {
     const t = now();
     if (this.phase === 'countdown') {
       const s = Math.ceil((this.cdEnd - t) / 1000);
-      if (s !== this.lastCd) {
+      if (s !== this.lastCd && this.tv) {
         this.lastCd = s;
         const el = $('cdNum'); el.textContent = s > 0 ? s : 'START!'; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
         Snd.beep(s <= 0);
       }
       if (t >= this.cdEnd) {
         this.phase = 'play'; this.endAt = t + this.time * 1000; this.dirty = true;
-        setTimeout(() => $('cd').classList.add('hidden'), 500);
+        if (this.tv) setTimeout(() => $('cd').classList.add('hidden'), 500);
       }
     }
     if (this.phase === 'play') {
       const left = this.endAt - t;
+      if (this.tv) {
       $('hTime').textContent = fmtT(left);
       $('hTimerBar').style.width = Math.max(0, left / (this.time * 1000) * 100) + '%';
       const low = left < 10000;
       $('hTime').classList.toggle('low', low); $('hTimerBar').classList.toggle('low', low);
-      if (left <= 0 && !this.timeUpShown) { this.timeUpShown = true; $('hTimeUp').classList.remove('hidden'); Snd.end(); this.dirty = true; }
+      }
+      if (left <= 0 && !this.timeUpShown) { this.timeUpShown = true; this.dirty = true; if (this.tv) { $('hTimeUp').classList.remove('hidden'); Snd.end(); } }
       if (left <= -1500) this.endRound(); // grace period for words still in flight
     }
     // presence
@@ -312,12 +436,12 @@ const Host = {
   bcast() {
     this.dirty = false; this.lastB = now();
     const m = {
-      t: 'st', ph: this.phase, rd: this.round, rds: this.rounds, n: this.n || this.size, vip: this.vip, rdy: Dict.ready,
-      pl: [...this.players.values()].map(p => ({ i: p.pid, n: p.name, a: p.av, c: p.col, s: p.score, o: p.on ? 1 : 0 })),
+      t: 'st', ph: this.phase, rd: this.round, rds: this.rounds, n: this.n || this.size, vip: this.vip, rdy: Dict.ready, tv: this.tv ? 1 : 0,
+      pl: this.plList(),
     };
     if (this.phase === 'countdown') m.left = this.cdEnd - now();
     if (this.phase === 'play') { m.g = this.grid.join(''); m.left = this.endAt - now(); }
-    if ((this.phase === 'summary' || this.phase === 'final') && this.sum) m.sum = this.sum.phone;
+    if ((this.phase === 'summary' || this.phase === 'final') && this.sum) m.sum = this.sum;
     this.send(m);
   },
 
@@ -340,12 +464,13 @@ const Host = {
     if (!f) this.found.set(w, f = { pids: [], path: path.slice() });
     if (!f.pids.includes(pid)) f.pids.push(pid);
     reply({ ok: 1, pts });
-    Snd.word(chars.length);
+    if (this.tv) Snd.word(chars.length);
     if (chars.length >= 5) this.feed(p, `znajduje słowo <b style="--c:#fff">${chars.length}-literowe</b>! (+${pts})`);
     this.renderLive(pid);
   },
 
   feed(p, html) {
+    if (!this.tv) return;
     const el = document.createElement('div');
     el.className = 'feedItem'; el.style.setProperty('--c', p.col);
     el.innerHTML = `${p.av} <b>${esc(p.name)}</b> ${html}`;
@@ -354,6 +479,7 @@ const Host = {
   },
 
   renderLobby() {
+    if (!this.tv) return;
     const ps = [...this.players.values()].sort((a, b) => a.seq - b.seq);
     $('plCount').textContent = ps.length ? `(${ps.length})` : '';
     $('lobbyPlayers').innerHTML = ps.length ? ps.map(p => chip(p, p.pid === this.vip)).join('') : '<div class="empty">Czekamy na graczy…</div>';
@@ -361,6 +487,7 @@ const Host = {
   },
 
   renderLive(bump) {
+    if (!this.tv) return;
     const ps = [...this.players.values()].map(p => {
       let s = 0; for (const x of p.words.values()) s += x.pts;
       return { p, s, c: p.words.size };
@@ -375,126 +502,26 @@ const Host = {
       const base = basePts([...w].length), uniq = multi && f.pids.length === 1;
       return { w, base, uniq, pids: f.pids, path: f.path, val: uniq ? base * 2 : base };
     });
-    const rp = {}, per = {};
-    for (const p of this.players.values()) { rp[p.pid] = 0; per[p.pid] = []; p.prev = p.score; }
-    for (const x of words) for (const pid of x.pids) {
-      const v = x.uniq ? x.base * 2 : x.base;
-      rp[pid] += v; per[pid].push([x.w, x.base, x.uniq ? 1 : 0]);
-    }
+    const rp = {}, prev = {};
+    for (const p of this.players.values()) { prev[p.pid] = p.score; rp[p.pid] = 0; }
+    for (const x of words) for (const pid of x.pids) rp[pid] += x.val;
     for (const p of this.players.values()) p.score += rp[p.pid];
-    const missed = [...this.sols.entries()].filter(([w]) => !this.found.has(w) && Dict.common.has(w))
-      .sort((a, b) => b[0].length - a[0].length || Math.random() - .5).slice(0, 8);
-    const ranking = [...this.players.values()].sort((a, b) => b.score - a.score);
-    const phone = { rd: this.round, per, rp, rank: Object.fromEntries(ranking.map((p, i) => [p.pid, i + 1])), last: this.round >= this.rounds };
-    this.sum = { words, rp, missed, phone };
-    this.phase = 'summary'; this.revealDone = false; this.dirty = true;
-    this.renderSummary();
-  },
-
-  renderSummary() {
-    const { words, rp, missed } = this.sum;
-    show('hSum');
-    $('sumTitle').textContent = `Runda ${this.round} z ${this.rounds} – podsumowanie`;
-    const total = [...this.sols.keys()].length;
-    $('sumStats').textContent = `Znalezione słowa: ${words.length} z ${total} możliwych`;
-    $('nextBtn').classList.add('hidden'); $('nextHint').classList.add('hidden');
-    $('missed').classList.add('hidden');
-    const wall = $('wall'); wall.innerHTML = '';
-    const board = $('board'); board.innerHTML = '';
-    const order = words.slice().sort((a, b) => a.val - b.val || a.w.length - b.w.length || (a.uniq - b.uniq));
-    const step = Math.max(70, Math.min(350, 9000 / Math.max(1, order.length)));
-    let i = 0;
-    const pm = this.players;
-    const addTile = () => {
-      if (this.phase !== 'summary') return;
-      if (i >= order.length) return setTimeout(() => this.spotlight(), 600);
-      const x = order[i++];
-      const el = document.createElement('div');
-      el.className = `wtile l${[...x.w].length}${x.uniq ? ' uniq' : ''}`;
-      el.innerHTML = `<span class="w">${esc(up(x.w))}</span><span class="meta"><span class="avs">${x.pids.map(pid => { const p = pm.get(pid); return p ? `<span style="--c:${p.col}">${p.av}</span>` : ''; }).join('')}</span><span class="p">+${x.uniq ? x.base * 2 : x.base}</span></span>${x.uniq ? '<span class="u">UNIKAT ×2</span>' : ''}`;
-      wall.appendChild(el);
-      if (x.uniq) Snd.uniq(); else Snd.tick(i);
-      // keep the newest tiles visible if the wall overflows
-      while (wall.scrollHeight > wall.clientHeight + 4 && wall.children.length > 1) wall.firstChild.remove();
-      this.sumTimer = setTimeout(addTile, step);
+    const missed = [...this.sols.keys()].filter(w => !this.found.has(w) && Dict.common.has(w))
+      .sort((a, b) => b.length - a.length || Math.random() - .5).slice(0, 8);
+    const best = words.slice().sort((a, b) => b.val - a.val || b.w.length - a.w.length)[0];
+    this.sum = {
+      rd: this.round, rds: this.rounds, last: this.round >= this.rounds, g: this.grid.join(''), n: this.n, total: this.sols.size,
+      words: words.map(x => [x.w, x.base, x.uniq ? 1 : 0, x.pids]),
+      best: best ? { w: best.w, path: best.path, pids: best.pids, val: best.val, uniq: best.uniq } : null,
+      missed, prev, rp,
     };
-    if (!order.length) { wall.innerHTML = '<div class="hint">Nikt nic nie znalazł… 🙈</div>'; this.sumTimer = setTimeout(() => this.showBoard(), 1200); }
-    else this.sumTimer = setTimeout(addTile, 600);
-    this.missedList = missed;
-  },
-
-  spotlight() {
-    if (this.phase !== 'summary') return;
-    const best = this.sum.words.slice().sort((a, b) => b.val - a.val || b.w.length - a.w.length)[0];
-    if (!best) return this.showBoard();
-    renderGrid($('spotGrid'), this.grid, this.n);
-    $('spotWord').innerHTML = ''; $('spotWho').innerHTML = '';
-    $('spot').classList.remove('hidden');
-    const tiles = $('spotGrid').children, chars = [...best.w];
-    best.path.forEach((ix, k) => setTimeout(() => {
-      tiles[ix].classList.add('lit');
-      const s = document.createElement('span'); s.textContent = up(chars[k]); $('spotWord').appendChild(s);
-      Snd.tone(500 + k * 60, .12, 'triangle', .1);
-    }, 500 + k * 280));
-    setTimeout(() => {
-      const names = best.pids.map(pid => { const p = this.players.get(pid); return p ? `${p.av} <b>${esc(p.name)}</b>` : ''; }).join(', ');
-      $('spotWho').innerHTML = `${names} · +${best.val} pkt${best.uniq ? ' · UNIKAT!' : ''}`;
-      Snd.fanfare();
-    }, 600 + chars.length * 280);
-    this.sumTimer = setTimeout(() => { $('spot').classList.add('hidden'); this.showBoard(); }, 3200 + chars.length * 280);
-  },
-
-  showBoard() {
-    if (this.phase !== 'summary') return;
-    const m = this.missedList;
-    if (m.length) {
-      $('missed').innerHTML = 'Nikt nie znalazł: ' + m.map(([w]) => `<b>${esc(up(w))}</b>`).join('');
-      $('missed').classList.remove('hidden');
-    }
-    const board = $('board');
-    const ps = [...this.players.values()];
-    const rowH = 3.5; // em
-    const byPrev = ps.slice().sort((a, b) => b.prev - a.prev || a.seq - b.seq);
-    const byNow = ps.slice().sort((a, b) => b.score - a.score || a.seq - b.seq);
-    board.innerHTML = '';
-    const rows = new Map();
-    byPrev.forEach((p, k) => {
-      const el = document.createElement('div');
-      el.className = 'brow'; el.style.setProperty('--c', p.col); el.style.top = (k * rowH) + 'em';
-      el.innerHTML = `<span class="rk">${k + 1}.</span><span class="av">${p.av}</span><span class="nm">${esc(p.name)}</span><span class="rp">+${this.sum.rp[p.pid] || 0}</span><span class="tot">${p.prev}</span>`;
-      board.appendChild(el); rows.set(p.pid, el);
-      setTimeout(() => el.classList.add('in'), 80 * k);
-    });
-    setTimeout(() => {
-      rows.forEach(el => el.querySelector('.rp').classList.add('in'));
-      // count totals up
-      const t0 = performance.now();
-      const anim = () => {
-        const k = Math.min(1, (performance.now() - t0) / 1200);
-        for (const p of ps) rows.get(p.pid).querySelector('.tot').textContent = Math.round(p.prev + (p.score - p.prev) * k);
-        if (k < 1) requestAnimationFrame(anim);
-      };
-      anim(); Snd.uniq();
-    }, 800);
-    setTimeout(() => {
-      byNow.forEach((p, k) => { const el = rows.get(p.pid); el.style.top = (k * rowH) + 'em'; el.querySelector('.rk').textContent = (k + 1) + '.'; el.classList.toggle('lead', k === 0); });
-      this.revealDone = true;
-      $('nextBtn').textContent = this.round >= this.rounds ? 'Wyniki końcowe 🏆' : 'Następna runda ▶';
-      $('nextBtn').classList.remove('hidden'); $('nextHint').classList.remove('hidden');
-      this.dirty = true;
-    }, 2300);
+    this.phase = 'summary'; this.revealDone = !this.tv; this.dirty = true;
+    if (this.tv) Show.summary(this.sum, this.plList(), { tv: true, onNext: () => this.advance(), onDone: () => { this.revealDone = true; this.dirty = true; } });
   },
 
   final() {
     this.phase = 'final'; this.dirty = true;
-    show('hFinal'); Snd.fanfare();
-    const ps = [...this.players.values()].sort((a, b) => b.score - a.score);
-    const top = ps.slice(0, 3), place = [1, 0, 2], hs = [30, 21, 14]; // vh, by place
-    $('podium').innerHTML = place.filter(k => top[k]).map(k => {
-      const p = top[k];
-      return `<div class="pod" style="--c:${p.col};animation-delay:${(2 - k) * .5}s"><span class="av">${p.av}</span><span class="nm">${esc(p.name)}</span><span class="pts">${p.score} pkt</span><div class="bar" style="height:${hs[k]}vh">${k + 1}</div></div>`;
-    }).join('');
-    $('finalRest').innerHTML = ps.slice(3).map((p, k) => `<span>${k + 4}. ${p.av} ${esc(p.name)} – ${p.score}</span>`).join('');
+    if (this.tv) Show.podium(this.plList(), { tv: true, onAgain: () => this.advance() });
   },
 };
 
@@ -503,8 +530,12 @@ const Player = {
   code: '', pid: '', name: '', av: '', st: null, joined: false, lastSt: 0,
   grid: [], n: 5, round: 0, words: new Map(), pending: new Map(), sel: [], endAt: 0, phase: '',
 
-  initForm(code) {
+  initForm(code, create) {
     show('join');
+    this.create = !!create;
+    $('codeLbl').classList.toggle('hidden', this.create);
+    $('joinGo').textContent = this.create ? 'Utwórz pokój ▶' : 'Dołącz ▶';
+    $('joinStatus').textContent = '';
     const saved = JSON.parse(localStorage.getItem('slowka-me') || '{}');
     this.av = saved.av || AVATARS[Math.floor(Math.random() * AVATARS.length)];
     $('nameIn').value = saved.name || '';
@@ -513,7 +544,7 @@ const Player = {
     $('avPick').querySelectorAll('button').forEach(b => b.onclick = () => {
       this.av = b.textContent; $('avPick').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     });
-    (code ? $('nameIn') : $('codeIn')).focus();
+    (code || create ? $('nameIn') : $('codeIn')).focus();
     $('codeIn').oninput = () => { $('codeIn').value = $('codeIn').value.toUpperCase().replace(/[^A-Z]/g, ''); };
     const go = () => this.join();
     $('joinGo').onclick = go;
@@ -521,18 +552,26 @@ const Player = {
   },
 
   join() {
-    const code = $('codeIn').value.trim().toUpperCase(), name = $('nameIn').value.trim();
+    const name = $('nameIn').value.trim();
     const st = $('joinStatus');
+    if (this.create) {
+      if (!name) { st.textContent = 'Podaj imię.'; st.className = 'status err'; $('nameIn').focus(); return; }
+      Host.start(false);
+      $('codeIn').value = Host.code;
+    }
+    const code = $('codeIn').value.trim().toUpperCase();
     if (code.length !== 4) { st.textContent = 'Wpisz 4-literowy kod z ekranu.'; st.className = 'status err'; return; }
     if (!name) { st.textContent = 'Podaj imię.'; st.className = 'status err'; $('nameIn').focus(); return; }
     localStorage.setItem('slowka-me', JSON.stringify({ name, av: this.av }));
     this.code = code; this.name = name;
     this.pid = sessionStorage.getItem('slowka-pid-' + code) || rid();
     sessionStorage.setItem('slowka-pid-' + code, this.pid);
-    history.replaceState(null, '', '?r=' + code);
+    history.replaceState(null, '', (Host.local ? '?h=' : '?r=') + code);
     st.textContent = 'Łączenie z pokojem ' + code + '…'; st.className = 'status';
     $('joinGo').disabled = true;
-    Relay.start([TOPIC + code + '/a'], m => this.recv(m), () => this.hello(false));
+    Snd.init(); keepAwake();
+    if (Host.local) this.hello(false);
+    else Relay.start([TOPIC + code + '/a'], m => this.recv(m), () => this.hello(false));
     clearInterval(this.hbI); clearInterval(this.tI);
     this.hbI = setInterval(() => this.hello(true), 3000);
     this.tI = setInterval(() => this.tick(), 200);
@@ -545,9 +584,17 @@ const Player = {
     addEventListener('pagehide', () => this.pub({ t: 'bye' }));
     this.bindGrid();
     $('pStart').onclick = $('pNext').onclick = $('pAgain').onclick = () => this.pub({ t: 'go' });
+    $('pShare').onclick = () => {
+      if (navigator.share) navigator.share({ title: 'SŁÓWKA', text: 'Dołącz do gry w Słówka! Kod: ' + code, url: Host.url }).catch(() => {});
+      else navigator.clipboard && navigator.clipboard.writeText(Host.url).then(() => { $('pShare').textContent = 'Skopiowano ✓'; });
+    };
   },
 
-  pub(m) { m.pid = this.pid; Relay.pub(TOPIC + this.code + '/h', m); },
+  pub(m) {
+    m.pid = this.pid;
+    if (Host.local) { const c = JSON.parse(JSON.stringify(m)); setTimeout(() => Host.recv(c)); }
+    else Relay.pub(TOPIC + this.code + '/h', m);
+  },
   hello(hb) { this.pub({ t: 'join', name: this.name, av: this.av, hb: hb && this.joined ? 1 : 0 }); },
 
   recv(m) {
@@ -567,15 +614,18 @@ const Player = {
     if (!this.joined) { this.joined = true; clearTimeout(this.failT); }
     this.st = m; this.me = me;
     const vip = m.vip === this.pid;
+    document.body.classList.toggle('mob', !m.tv);
     if (m.ph === 'lobby') {
-      this.phase = 'lobby'; $('cd').classList.add('hidden');
+      this.phase = 'lobby'; this.shown = ''; $('cd').classList.add('hidden'); Show.clear();
       show('pWait');
+      $('pHost').classList.toggle('hidden', !Host.local);
+      $('pPlayers').innerHTML = m.tv ? '' : m.pl.map(p => chip({ on: p.o, col: p.c, av: p.a, name: p.n }, p.i === m.vip)).join('');
       $('pMe').innerHTML = `<span class="av" style="--c:${me.c}">${me.a}</span>${esc(me.n)}`;
       $('pCode').textContent = this.code;
       $('pWaitMsg').innerHTML = vip ? 'Jesteś kapitanem 👑<br>Wystartuj, gdy wszyscy dołączą.' : 'Jesteś w grze! 🎉<br>Czekamy na start…';
       $('pStart').classList.toggle('hidden', !vip);
       $('pStart').disabled = !m.rdy;
-      $('pStart').textContent = m.rdy ? `👑 Start gry (graczy: ${m.pl.filter(p => p.o).length}) ▶` : 'Ekran wczytuje słownik…';
+      $('pStart').textContent = m.rdy ? `👑 Start gry (graczy: ${m.pl.filter(p => p.o).length}) ▶` : (Host.local ? 'Wczytuję słownik…' : 'Ekran wczytuje słownik…');
     } else if (m.ph === 'countdown') {
       if (this.round !== m.rd) this.newRound(m);
       this.phase = 'countdown';
@@ -595,9 +645,23 @@ const Player = {
       const end = now() + m.left;
       if (Math.abs(end - this.endAt) > 600) this.endAt = end;
     } else if (m.ph === 'summary' || m.ph === 'final') {
-      $('cd').classList.add('hidden');
-      if (m.sum) this.showSum(m, vip);
+      $('cd').classList.add('hidden'); this.phase = m.ph;
+      if (!m.sum) return;
+      if (m.tv) return this.showSum(m, vip);
+      // no TV: every phone plays the full summary show
+      const go = () => this.pub({ t: 'go' });
+      if (m.ph === 'summary') {
+        if (this.shown !== 's' + m.rd) { this.shown = 's' + m.rd; Show.summary(m.sum, m.pl, { me: this.pid, onNext: go, onDone: () => this.syncNext() }); }
+        else this.syncNext();
+      } else {
+        if (this.shown !== 'f' + m.rd) { this.shown = 'f' + m.rd; Show.podium(m.pl, { me: this.pid, onAgain: go }); }
+        $('againBtn').classList.toggle('hidden', !vip);
+      }
     }
+  },
+
+  syncNext() {
+    if (Show.done && this.phase === 'summary') $('nextBtn').classList.toggle('hidden', !(this.st && this.st.vip === this.pid));
   },
 
   newRound(m) {
@@ -721,9 +785,8 @@ const Player = {
   },
 
   showSum(m, vip) {
-    const s = m.sum, mine = (s.per[this.pid] || []).slice().sort((a, b) => (b[1] * (1 + b[2])) - (a[1] * (1 + a[2])));
-    const rank = s.rank[this.pid], tot = this.me.s;
-    this.phase = m.ph;
+    const s = m.sum, mine = s.words.filter(x => x[3].includes(this.pid)).sort((a, b) => (b[1] * (1 + b[2])) - (a[1] * (1 + a[2])));
+    const rank = m.pl.slice().sort((a, b) => b.s - a.s).findIndex(p => p.i === this.pid) + 1, tot = this.me.s;
     if (m.ph === 'final') {
       show('pFinal');
       $('pFinalRank').innerHTML = (['🏆', '🥈', '🥉'][rank - 1] || '🎉') + '<br>' + rank + '. miejsce';
@@ -740,12 +803,29 @@ const Player = {
   },
 };
 
+// keep the screen on while playing (the host phone must stay awake for the game to run)
+let wakeLock = null;
+function keepAwake() {
+  if (!navigator.wakeLock || wakeLock) return;
+  navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (Host.code || Player.code)) keepAwake(); });
+
 // ───────────────────────── boot ─────────────────────────
 (function boot() {
-  const r = new URLSearchParams(location.search).get('r');
-  $('hostBtn').onclick = () => Host.start();
+  const q = new URLSearchParams(location.search);
+  const r = q.get('r'), h = q.get('h');
+  const tvT = $('tvToggle');
+  tvT.checked = localStorage.getItem('slowka-tv') === '1';
+  const sync = () => {
+    localStorage.setItem('slowka-tv', tvT.checked ? '1' : '0');
+    $('hostBtn').innerHTML = tvT.checked ? '📺 Utwórz pokój<small>ten ekran będzie wspólnym ekranem gry</small>' : '📱 Utwórz pokój<small>grasz na tym telefonie i prowadzisz pokój</small>';
+  };
+  tvT.onchange = sync; sync();
+  $('hostBtn').onclick = () => tvT.checked ? Host.start(true) : Player.initForm('', true);
   $('joinBtn').onclick = () => Player.initForm('');
   $('joinBack').onclick = () => { history.replaceState(null, '', location.pathname); show('home'); };
   if (r) Player.initForm(r.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4));
-  else if (new URLSearchParams(location.search).has('host')) Host.start();
+  else if (h && sessionStorage.getItem('slowka-host') === h) { Player.initForm('', true); if ($('nameIn').value) Player.join(); }
+  else if (q.has('host')) Host.start(true);
 })();

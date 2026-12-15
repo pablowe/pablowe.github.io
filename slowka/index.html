@@ -22,6 +22,7 @@
 <section id="home" class="screen">
   <div class="logo big"><span>S</span><span>Ł</span><span>Ó</span><span>W</span><span>K</span><span>A</span></div>
   <p class="tag">Łącz literki, układaj słowa, zgarniaj punkty. Im dłuższe słowo – tym lepiej. Słowo, którego nikt inny nie znalazł, liczy się podwójnie!</p>
+  <label class="toggle"><input type="checkbox" id="tvToggle"><span class="sw"></span><span>📺 Gram z telewizorem<small>TV pokazuje planszę i podsumowania, telefony służą do grania</small></span></label>
   <div class="homeBtns">
     <button id="hostBtn" class="btn big">📺 Utwórz pokój<small>na telewizorze / laptopie</small></button>
     <button id="joinBtn" class="btn big alt">📱 Dołącz do gry<small>na telefonie</small></button>
@@ -31,7 +32,7 @@
 <section id="join" class="screen hidden">
   <div class="logo"><span>S</span><span>Ł</span><span>Ó</span><span>W</span><span>K</span><span>A</span></div>
   <div class="card form">
-    <label>Kod pokoju<input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"></label>
+    <label id="codeLbl">Kod pokoju<input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"></label>
     <label>Twoje imię<input id="nameIn" maxlength="12" autocomplete="off" placeholder="np. Ania"></label>
     <div class="lbl">Wybierz awatar</div>
     <div id="avPick"></div>
@@ -109,13 +110,26 @@
   <h1 class="finalTitle">KONIEC GRY!</h1>
   <div id="podium" class="podium"></div>
   <div id="finalRest" class="finalRest"></div>
-  <div class="sumFoot"><button id="againBtn" class="btn">↻ Zagraj jeszcze raz</button><span class="hint">albo 👑 na telefonie</span></div>
+  <div class="sumFoot"><button id="againBtn" class="btn">↻ Zagraj jeszcze raz</button><span id="againHint" class="hint">albo 👑 na telefonie</span></div>
 </section>
 
 <!-- ───────────── player (phone) ───────────── -->
 <section id="pWait" class="screen hidden phone">
   <div id="pMe" class="meBig"></div>
   <div id="pWaitMsg" class="waitMsg">Jesteś w grze! 🎉<br>Czekamy na start…</div>
+  <div id="pHost" class="card hostBox hidden">
+    <div class="hostTop">
+      <div class="qrBox" id="pQr"></div>
+      <div><div class="hint small">Kod pokoju</div><div id="pHostCode" class="roomCode small"></div><button id="pShare" class="link">🔗 Udostępnij link</button></div>
+    </div>
+    <div class="settings">
+      <div class="set"><span>Rundy</span><div class="seg" data-k="rounds"><button>3</button><button>5</button><button>7</button></div></div>
+      <div class="set"><span>Czas</span><div class="seg" data-k="time"><button data-v="60">1:00</button><button data-v="90">1:30</button><button data-v="120">2:00</button><button data-v="180">3:00</button></div></div>
+      <div class="set"><span>Plansza</span><div class="seg" data-k="size"><button data-v="4">4×4</button><button data-v="5">5×5</button></div></div>
+    </div>
+    <div class="hint small">📱 Ten telefon prowadzi grę – nie wyłączaj ekranu i nie zamykaj strony.</div>
+  </div>
+  <div id="pPlayers" class="pPlayers"></div>
   <button id="pStart" class="btn hidden">👑 Start gry ▶</button>
   <div class="hint small">Kod pokoju: <b id="pCode"></b></div>
 </section>

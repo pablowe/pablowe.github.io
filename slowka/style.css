@@ -260,3 +260,45 @@ input { font: inherit; }
   #hGrid .tile { font-size: calc(min(90vw, 55vh) / var(--n) * .55); }
   .sumMain { flex-direction: column; }
 }
+
+/* ───────── home toggle ───────── */
+.toggle { display: flex; align-items: center; gap: 12px; cursor: pointer; max-width: 520px; font-weight: 700; font-size: 18px; }
+.toggle input { display: none; }
+.toggle small { display: block; font-weight: 500; font-size: 14px; color: var(--dim); line-height: 1.25; }
+.toggle .sw { flex: none; width: 52px; height: 30px; border-radius: 99px; background: #0005; border: 2px solid var(--cardEdge); position: relative; transition: background .2s; }
+.toggle .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.toggle input:checked + .sw { background: var(--good); }
+.toggle input:checked + .sw::after { transform: translateX(22px); }
+
+/* ───────── phone lobby (host phone) ───────── */
+#pWait { justify-content: flex-start; overflow-y: auto; padding-top: max(24px, env(safe-area-inset-top)); }
+#pWait .meBig .av { width: 84px; height: 84px; font-size: 48px; }
+.hostBox { width: min(94vw, 460px); display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.hostTop { display: flex; gap: 14px; align-items: center; }
+.hostBox .qrBox img { width: 110px; }
+.roomCode.small { font-size: 44px; }
+.hostBox .settings { gap: 10px; }
+.hostBox .seg button { padding: 3px 10px; font-size: 15px; }
+.pPlayers { display: flex; flex-wrap: wrap; gap: 10px 8px; justify-content: center; width: min(94vw, 460px); padding-top: 8px; }
+.pPlayers .pchip { font-size: 15px; }
+
+/* ───────── summary & final on phones (no-TV mode) ───────── */
+.wtile.mine { outline: 3px solid #fff; outline-offset: 1px; }
+.brow.me .nm { text-decoration: underline; text-decoration-thickness: 2px; }
+.pod.me .nm { color: var(--gold); }
+body.mob #hSum, body.mob #hFinal { font-size: 14px; padding: max(14px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom)); }
+body.mob .sumHead { flex-direction: column; align-items: center; gap: 0; }
+body.mob .sumHead h2 { font-size: 24px; }
+body.mob .sumMain { flex-direction: column; gap: 12px; }
+body.mob .wallBox { flex: 1; }
+body.mob .wall { gap: 5px; justify-content: center; }
+body.mob .board { flex: none; }
+body.mob .grid.mini { width: 72vw; }
+body.mob #spotGrid .tile { font-size: calc(72vw / var(--n) * .5); }
+body.mob .spotWord { font-size: 38px; }
+body.mob .spotLbl, body.mob .spotWho { font-size: 16px; text-align: center; }
+body.mob .finalTitle { font-size: 44px; }
+body.mob .podium { gap: 8px; }
+body.mob .pod .bar { width: 28vw; font-size: 26px; }
+body.mob .pod .av { font-size: 40px; }
+body.mob .pod .nm { font-size: 18px; }
