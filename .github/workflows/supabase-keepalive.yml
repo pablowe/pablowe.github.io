@@ -1,0 +1,34 @@
+# Supabase pauses free projects after 7 days without activity.
+# Ping the Kukirin leaderboard every 3 days so the project stays awake,
+# whether or not anyone played. A failed ping fails the run, and GitHub emails the owner.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query the leaderboard
+        env:
+          SUPABASE_URL: https://doiqixlhawcuikpxuxfw.supabase.co
+          SUPABASE_KEY: sb_publishable_SbhPYRIbeaj-XxEjEQ5XUA_OT5dyxmv # public key, same as kukirin/leaderboard.js
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 30 \
+            -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" \
+            "$SUPABASE_URL/rest/v1/kukirin_scores?select=score&limit=1"
+          echo
+
+      # GitHub turns off scheduled workflows after 60 days without repo activity;
+      # re-enabling resets that clock.
+      - name: Keep this schedule enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/supabase-keepalive.yml/enable"
