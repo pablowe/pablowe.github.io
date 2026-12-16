@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planer prezentów</title>
+<meta name="theme-color" content="#b23a48">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<style>
+  :root {
+    --bg: #fbf7f2;
+    --card: #ffffff;
+    --ink: #2b2420;
+    --muted: #8a7f77;
+    --line: #ece4dc;
+    --accent: #b23a48;
+    --accent-soft: #f7e3e5;
+    --green: #2f7d5b;
+    --green-soft: #e1f2ea;
+    --amber: #b7791f;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.4;
+  }
+  header {
+    padding: 28px 20px 8px;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.5px; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); margin-top: 4px; font-size: 14px; }
+  main { max-width: 960px; margin: 0 auto; padding: 12px 20px 80px; }
+
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 14px 0 20px;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+  .stat .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .stat .value { font-size: 22px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  .toolbar .grow { flex: 1; }
+  input, select, textarea {
+    font: inherit;
+    color: inherit;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 11px;
+    background: #fff;
+    min-width: 0;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  button {
+    font: inherit;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 9px 14px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover { filter: brightness(1.08); }
+  button.ghost { border-color: transparent; background: transparent; color: var(--muted); padding: 6px 8px; }
+  button.ghost:hover { color: var(--accent); }
+
+  .person {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .person-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-weight: 700; color: #fff; flex-shrink: 0;
+  }
+  .person-name { font-weight: 700; font-size: 17px; }
+  .person-meta { font-size: 13px; color: var(--muted); }
+  .person-totals { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+  .person-totals .big { font-weight: 700; font-size: 17px; }
+  .person-totals .small { font-size: 12px; color: var(--muted); }
+  .over { color: var(--accent) !important; font-weight: 600; }
+  .bar { height: 4px; background: var(--line); }
+  .bar > div { height: 100%; background: var(--green); transition: width .3s; }
+  .bar > div.over { background: var(--accent); }
+  .chev { color: var(--muted); transition: transform .2s; }
+  .person.open .chev { transform: rotate(90deg); }
+
+  .person-body { display: none; border-top: 1px solid var(--line); padding: 8px 16px 16px; }
+  .person.open .person-body { display: block; }
+
+  .gift {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px dashed var(--line);
+  }
+  .gift:last-of-type { border-bottom: none; }
+  .gift input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); cursor: pointer; }
+  .gift-title { font-weight: 600; word-break: break-word; }
+  .gift.bought .gift-title { color: var(--green); }
+  .gift-notes { font-size: 13px; color: var(--muted); word-break: break-word; }
+  .gift-right { display: flex; align-items: center; gap: 4px; }
+  .price { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 70px; text-align: right; }
+  .tag {
+    display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 99px;
+    background: var(--accent-soft); color: var(--accent); margin-left: 6px; vertical-align: middle; font-weight: 600;
+  }
+  .tag.ok { background: var(--green-soft); color: var(--green); }
+  a.link-btn {
+    text-decoration: none; font-size: 13px; padding: 5px 10px; border-radius: 8px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600; white-space: nowrap;
+  }
+  a.link-btn:hover { filter: brightness(.96); }
+
+  .add-gift {
+    display: grid;
+    grid-template-columns: 2fr 1fr 2fr auto;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .person-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+  .empty .big { font-size: 48px; }
+
+  dialog {
+    border: none; border-radius: var(--radius); padding: 22px; width: min(440px, 92vw);
+    box-shadow: 0 20px 60px rgba(0,0,0,.2);
+  }
+  dialog::backdrop { background: rgba(43,36,32,.35); }
+  dialog h2 { margin: 0 0 14px; font-size: 20px; }
+  dialog label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  dialog input, dialog textarea, dialog select { width: 100%; }
+  dialog .row { display: flex; gap: 10px; }
+  dialog .row > div { flex: 1; }
+  dialog .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--ink); font-size: 15px; }
+  dialog .check input { width: auto; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  .dialog-actions .danger { margin-right: auto; color: var(--accent); }
+
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 30px; }
+  footer button { font-size: 12px; padding: 6px 10px; }
+
+  @media (max-width: 640px) {
+    .add-gift { grid-template-columns: 1fr 1fr; }
+    .add-gift .name-in, .add-gift .link-in { grid-column: span 2; }
+    .add-gift button { grid-column: span 2; }
+    .gift { grid-template-columns: auto 1fr; }
+    .gift-right { grid-column: 2; justify-content: flex-start; flex-wrap: wrap; }
+    .price { text-align: left; min-width: 0; margin-right: 6px; }
+    .person-meta { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎁 Planer <span>prezentów</span></h1>
+  <div class="sub">Pomysły, budżety i zakupy dla bliskich — wszystko w jednym miejscu.</div>
+</header>
+
+<main>
+  <div class="summary" id="summary"></div>
+
+  <div class="toolbar">
+    <input id="search" class="grow" type="search" placeholder="Szukaj osoby lub prezentu…">
+    <select id="filter">
+      <option value="all">Wszystkie prezenty</option>
+      <option value="todo">Do kupienia</option>
+      <option value="bought">Kupione</option>
+    </select>
+    <button class="primary" id="addPersonBtn">+ Dodaj osobę</button>
+  </div>
+
+  <div id="list"></div>
+
+  <footer>
+    Dane zapisują się tylko w tej przeglądarce, na tym urządzeniu.<br><br>
+    <button id="exportBtn">⬇ Zapisz kopię (plik)</button>
+    <button id="importBtn">⬆ Wczytaj kopię</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </footer>
+</main>
+
+<!-- Person dialog -->
+<dialog id="personDialog">
+  <form method="dialog" id="personForm">
+    <h2 id="personDialogTitle">Nowa osoba</h2>
+    <label for="pName">Imię / kto to</label>
+    <input id="pName" required maxlength="60" placeholder="np. Mama">
+    <div class="row">
+      <div>
+        <label for="pBudget">Budżet (zł, opcjonalnie)</label>
+        <input id="pBudget" type="text" inputmode="decimal" autocomplete="off" placeholder="np. 200">
+      </div>
+      <div>
+        <label for="pOccasion">Okazja</label>
+        <input id="pOccasion" maxlength="40" placeholder="np. Święta">
+      </div>
+    </div>
+    <label for="pNotes">Notatki (rozmiar, ulubione rzeczy…)</label>
+    <textarea id="pNotes" rows="2" maxlength="500"></textarea>
+    <div class="dialog-actions">
+      <button type="button" class="ghost danger" id="pDelete" hidden>Usuń osobę</button>
+      <button type="button" id="pCancel">Anuluj</button>
+      <button type="submit" class="primary">Zapisz</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Gift dialog -->
+<dialog id="giftDialog">
+  <form method="dialog" id="giftForm">
+    <h2>Edytuj prezent</h2>
+    <label for="gName">Pomysł</label>
+    <input id="gName" required maxlength="120">
+    <div class="row">
+      <div>
+        <label for="gPrice">Cena (zł)</label>
+        <input id="gPrice" type="text" inputmode="decimal" autocomplete="off">
+      </div>
+      <div>
+        <label for="gPerson">Dla kogo</label>
+        <select id="gPerson"></select>
+      </div>
+    </div>
+    <label for="gLink">Link do sklepu</label>
+    <input id="gLink" type="url" placeholder="https://…">
+    <label for="gNotes">Notatki</label>
+    <textarea id="gNotes" rows="2" maxlength="500"></textarea>
+    <label class="check"><input type="checkbox" id="gBought"> Kupione</label>
+    <div class="dialog-actions">
+      <button type="button" class="ghost danger" id="gDelete">Usuń</button>
+      <button type="button" id="gCancel">Anuluj</button>
+      <button type="submit" class="primary">Zapisz</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function () {
+  const KEY = 'planer-prezentow-v1';
+  const COLORS = ['#b23a48', '#2f7d5b', '#3a6ea5', '#b7791f', '#7b4fa0', '#c0567a', '#3d8a8a', '#8a5a3c'];
+
+  let state = load();
+  let openIds = new Set(JSON.parse(sessionStorage.getItem(KEY + '-open') || '[]'));
+  let editingPersonId = null;
+  let editingGiftId = null;
+
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.people)) return s;
+    } catch (e) {}
+    return { people: [] };
+  }
+  function save() {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    sessionStorage.setItem(KEY + '-open', JSON.stringify([...openIds]));
+    render();
+  }
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const money = n => (Math.round(n * 100) / 100).toLocaleString('pl-PL', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' zł';
+  const num = v => { const n = parseFloat(String(v ?? '').replace(/[\s\u00a0]|zł/gi, '').replace(',', '.')); return isFinite(n) && n >= 0 ? n : null; };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function safeUrl(u) {
+    u = (u || '').trim();
+    if (!u) return '';
+    if (!/^[a-z]+:\/\//i.test(u)) u = 'https://' + u;
+    try { const p = new URL(u); return (p.protocol === 'http:' || p.protocol === 'https:') ? p.href : ''; } catch (e) { return ''; }
+  }
+  function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'link'; } }
+  function colorFor(p) {
+    let h = 0; for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return COLORS[h % COLORS.length];
+  }
+  function totals(p) {
+    let all = 0, bought = 0, n = 0, nb = 0;
+    for (const g of p.gifts) {
+      const pr = g.price || 0;
+      all += pr; n++;
+      if (g.bought) { bought += pr; nb++; }
+    }
+    return { all, bought, n, nb };
+  }
+
+  const $ = id => document.getElementById(id);
+
+  function render() {
+    const q = $('search').value.trim().toLowerCase();
+    const filter = $('filter').value;
+
+    // Summary
+    let sAll = 0, sBought = 0, sBudget = 0, nGifts = 0, nBought = 0;
+    for (const p of state.people) {
+      const t = totals(p);
+      sAll += t.all; sBought += t.bought; nGifts += t.n; nBought += t.nb;
+      if (p.budget) sBudget += p.budget;
+    }
+    $('summary').innerHTML = `
+      <div class="stat"><div class="label">Osoby</div><div class="value">${state.people.length}</div></div>
+      <div class="stat"><div class="label">Kupione</div><div class="value">${nBought} / ${nGifts}</div></div>
+      <div class="stat"><div class="label">Wydane</div><div class="value">${money(sBought)}</div></div>
+      <div class="stat"><div class="label">Wszystkie pomysły</div><div class="value">${money(sAll)}</div></div>
+      ${sBudget ? `<div class="stat"><div class="label">Łączny budżet</div><div class="value ${sAll > sBudget ? 'over' : ''}">${money(sBudget)}</div></div>` : ''}
+    `;
+
+    const list = $('list');
+    if (!state.people.length) {
+      list.innerHTML = `<div class="empty"><div class="big">🎄</div><p>Nie masz jeszcze nikogo na liście.<br>Zacznij od dodania pierwszej osoby.</p><button class="primary" onclick="document.getElementById('addPersonBtn').click()">+ Dodaj osobę</button></div>`;
+      return;
+    }
+
+    let html = '';
+    for (const p of state.people) {
+      const personMatch = !q || p.name.toLowerCase().includes(q) || (p.occasion || '').toLowerCase().includes(q);
+      let gifts = p.gifts.filter(g =>
+        (filter === 'all' || (filter === 'bought') === !!g.bought) &&
+        (personMatch || g.name.toLowerCase().includes(q) || (g.notes || '').toLowerCase().includes(q))
+      );
+      if (!personMatch && !gifts.length) continue;
+      const open = openIds.has(p.id) || (q && !personMatch);
+      const t = totals(p);
+      const over = p.budget && t.all > p.budget;
+      const pct = p.budget ? Math.min(100, (t.all / p.budget) * 100) : (t.all ? (t.bought / t.all) * 100 : 0);
+      const meta = [p.occasion, `${t.nb}/${t.n} kupione`].filter(Boolean).join(' · ');
+
+      gifts = gifts.slice().sort((a, b) => (a.bought - b.bought));
+
+      html += `
+      <section class="person ${open ? 'open' : ''}" data-pid="${p.id}">
+        <div class="person-head" data-act="toggle">
+          <div class="avatar" style="background:${colorFor(p)}">${esc(p.name.trim().charAt(0).toUpperCase() || '?')}</div>
+          <div>
+            <div class="person-name">${esc(p.name)}${t.n && t.nb === t.n ? '<span class="tag ok">wszystko kupione</span>' : ''}</div>
+            <div class="person-meta">${esc(meta)}</div>
+          </div>
+          <div class="person-totals">
+            <div class="big ${over ? 'over' : ''}">${money(t.all)}${p.budget ? ` <span class="small">/ ${money(p.budget)}</span>` : ''}</div>
+            <div class="small">kupione: ${money(t.bought)}${over ? ` · <span class="over">ponad budżet o ${money(t.all - p.budget)}</span>` : ''}</div>
+          </div>
+          <div class="chev">▶</div>
+        </div>
+        <div class="bar" title="${p.budget ? 'Wykorzystanie budżetu' : 'Postęp zakupów'}"><div class="${over ? 'over' : ''}" style="width:${pct}%"></div></div>
+        <div class="person-body">
+          ${p.notes ? `<div class="gift-notes" style="padding:6px 0 4px">📝 ${esc(p.notes)}</div>` : ''}
+          ${gifts.length ? gifts.map(g => giftRow(g)).join('') : `<div class="gift-notes" style="padding:10px 0">${p.gifts.length ? 'Brak prezentów pasujących do filtra.' : 'Brak pomysłów — dodaj pierwszy poniżej.'}</div>`}
+          <form class="add-gift" data-act="add-gift">
+            <input class="name-in" name="name" placeholder="Pomysł na prezent" required maxlength="120">
+            <input name="price" type="text" inputmode="decimal" autocomplete="off" placeholder="Cena zł">
+            <input class="link-in" name="link" placeholder="Link (opcjonalnie)">
+            <button class="primary" type="submit">Dodaj</button>
+          </form>
+          <div class="person-actions">
+            <button class="ghost" data-act="edit-person">✏️ Edytuj osobę / budżet</button>
+          </div>
+        </div>
+      </section>`;
+    }
+    list.innerHTML = html || '<div class="empty">Nic nie pasuje do wyszukiwania.</div>';
+  }
+
+  function giftRow(g) {
+    const url = safeUrl(g.link);
+    return `
+      <div class="gift ${g.bought ? 'bought' : ''}" data-gid="${g.id}">
+        <input type="checkbox" data-act="toggle-bought" ${g.bought ? 'checked' : ''} title="Kupione?">
+        <div>
+          <div class="gift-title">${esc(g.name)}${g.bought ? '<span class="tag ok">kupione</span>' : ''}</div>
+          ${g.notes ? `<div class="gift-notes">${esc(g.notes)}</div>` : ''}
+        </div>
+        <div class="gift-right">
+          <span class="price">${g.price != null ? money(g.price) : '<span style="color:var(--muted)">—</span>'}</span>
+          ${url ? `<a class="link-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">🔗 ${esc(hostOf(url))}</a>` : ''}
+          <button class="ghost" data-act="edit-gift" title="Edytuj">✏️</button>
+        </div>
+      </div>`;
+  }
+
+  function findPerson(id) { return state.people.find(p => p.id === id); }
+  function findGift(gid) {
+    for (const p of state.people) { const g = p.gifts.find(x => x.id === gid); if (g) return { p, g }; }
+    return null;
+  }
+
+  // Events on list
+  $('list').addEventListener('click', e => {
+    const actEl = e.target.closest('[data-act]');
+    if (!actEl) return;
+    const personEl = e.target.closest('[data-pid]');
+    const pid = personEl && personEl.dataset.pid;
+    const act = actEl.dataset.act;
+    if (act === 'toggle') {
+      openIds.has(pid) ? openIds.delete(pid) : openIds.add(pid);
+      save();
+    } else if (act === 'toggle-bought') {
+      const f = findGift(e.target.closest('[data-gid]').dataset.gid);
+      f.g.bought = e.target.checked;
+      save();
+    } else if (act === 'edit-gift') {
+      openGiftDialog(e.target.closest('[data-gid]').dataset.gid);
+    } else if (act === 'edit-person') {
+      openPersonDialog(pid);
+    }
+  });
+  $('list').addEventListener('submit', e => {
+    e.preventDefault();
+    const form = e.target;
+    const p = findPerson(form.closest('[data-pid]').dataset.pid);
+    const name = form.querySelector("[name=name]").value.trim();
+    if (!name) return;
+    p.gifts.push({ id: uid(), name, price: num(form.querySelector("[name=price]").value), link: form.querySelector("[name=link]").value.trim(), notes: '', bought: false });
+    openIds.add(p.id);
+    save();
+    const again = document.querySelector(`[data-pid="${p.id}"] .add-gift .name-in`);
+    if (again) again.focus();
+  });
+
+  $('search').addEventListener('input', render);
+  $('filter').addEventListener('change', render);
+
+  // Person dialog
+  function openPersonDialog(pid) {
+    editingPersonId = pid || null;
+    const p = pid ? findPerson(pid) : null;
+    $('personDialogTitle').textContent = p ? 'Edytuj osobę' : 'Nowa osoba';
+    $('pName').value = p ? p.name : '';
+    $('pBudget').value = p && p.budget != null ? p.budget : '';
+    $('pOccasion').value = p ? (p.occasion || '') : (state.people.at(-1)?.occasion || 'Święta');
+    $('pNotes').value = p ? (p.notes || '') : '';
+    $('pDelete').hidden = !p;
+    $('personDialog').showModal();
+    $('pName').focus();
+  }
+  $('addPersonBtn').addEventListener('click', () => openPersonDialog(null));
+  $('pCancel').addEventListener('click', () => $('personDialog').close());
+  $('personForm').addEventListener('submit', () => {
+    const data = {
+      name: $('pName').value.trim(),
+      budget: num($('pBudget').value),
+      occasion: $('pOccasion').value.trim(),
+      notes: $('pNotes').value.trim(),
+    };
+    if (!data.name) return;
+    if (editingPersonId) Object.assign(findPerson(editingPersonId), data);
+    else { const id = uid(); state.people.push({ id, gifts: [], ...data }); openIds.add(id); }
+    save();
+  });
+  $('pDelete').addEventListener('click', () => {
+    const p = findPerson(editingPersonId);
+    if (!p) return;
+    if (!confirm(`Usunąć ${p.name} razem z ${p.gifts.length} prezentami?`)) return;
+    state.people = state.people.filter(x => x.id !== p.id);
+    $('personDialog').close();
+    save();
+  });
+
+  // Gift dialog
+  function openGiftDialog(gid) {
+    const f = findGift(gid);
+    if (!f) return;
+    editingGiftId = gid;
+    $('gName').value = f.g.name;
+    $('gPrice').value = f.g.price != null ? f.g.price : '';
+    $('gLink').value = f.g.link || '';
+    $('gNotes').value = f.g.notes || '';
+    $('gBought').checked = !!f.g.bought;
+    $('gPerson').innerHTML = state.people.map(p => `<option value="${p.id}" ${p.id === f.p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    $('giftDialog').showModal();
+  }
+  $('gCancel').addEventListener('click', () => $('giftDialog').close());
+  $('giftForm').addEventListener('submit', () => {
+    const f = findGift(editingGiftId);
+    if (!f) return;
+    Object.assign(f.g, {
+      name: $('gName').value.trim() || f.g.name,
+      price: num($('gPrice').value),
+      link: $('gLink').value.trim(),
+      notes: $('gNotes').value.trim(),
+      bought: $('gBought').checked,
+    });
+    const target = $('gPerson').value;
+    if (target !== f.p.id) {
+      f.p.gifts = f.p.gifts.filter(x => x.id !== f.g.id);
+      findPerson(target).gifts.push(f.g);
+      openIds.add(target);
+    }
+    save();
+  });
+  $('gDelete').addEventListener('click', () => {
+    const f = findGift(editingGiftId);
+    if (!f || !confirm(`Usunąć „${f.g.name}”?`)) return;
+    f.p.gifts = f.p.gifts.filter(x => x.id !== f.g.id);
+    $('giftDialog').close();
+    save();
+  });
+
+  // Backup
+  $('exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `prezenty-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('importBtn').addEventListener('click', () => $('importFile').click());
+  $('importFile').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data || !Array.isArray(data.people)) throw new Error();
+      if (!confirm('Zastąpić obecną listę danymi z pliku?')) return;
+      state = { people: data.people.map(p => ({ ...p, gifts: Array.isArray(p.gifts) ? p.gifts : [] })) };
+      save();
+    } catch (err) {
+      alert('Nie udało się wczytać pliku — to nie wygląda na kopię z planera.');
+    }
+  });
+
+  // Sync between tabs
+  window.addEventListener('storage', e => { if (e.key === KEY) { state = load(); render(); } });
+
+  render();
+})();
+</script>
+</body>
+</html>
