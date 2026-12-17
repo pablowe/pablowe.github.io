@@ -360,6 +360,9 @@
     border-top: 1px dashed var(--line);
   }
   .person-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .group-label { display: flex; align-items: center; gap: 12px; margin: 28px 4px 14px; color: var(--mint); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+  .group-label::before, .group-label::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(95,211,141,.4), transparent); }
+  .person.done:not(.open) { opacity: .8; }
   .muted-line { font-size: 14px; color: var(--muted); padding: 12px 0 4px; }
 
   .empty { text-align: center; color: var(--muted); padding: 50px 10px; }
@@ -782,14 +785,22 @@
       return;
     }
 
-    let html = '', i = 0;
-    for (const p of state.people) {
+    // People with everything bought sink to the bottom; otherwise keep the order they were added in.
+    const isDone = p => p.gifts.length > 0 && p.gifts.every(g => g.bought);
+    const ordered = state.people.filter(p => !isDone(p)).concat(state.people.filter(isDone));
+
+    let html = '', i = 0, doneHeader = false;
+    for (const p of ordered) {
       const personMatch = !q || p.name.toLowerCase().includes(q) || (p.occasion || '').toLowerCase().includes(q);
       let gifts = p.gifts.filter(g =>
         (filter === 'all' || (filter === 'bought') === !!g.bought) &&
         (personMatch || g.name.toLowerCase().includes(q) || (g.notes || '').toLowerCase().includes(q))
       );
       if (!personMatch && !gifts.length) continue;
+      if (isDone(p) && !doneHeader) {
+        doneHeader = true;
+        html += '<div class="group-label"><span>✓ Wszystko kupione</span></div>';
+      }
       const open = openIds.has(p.id) || (q && !personMatch);
       const t = totals(p);
       const over = p.budget && t.all > p.budget;
